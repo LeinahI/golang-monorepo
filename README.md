@@ -1,0 +1,22 @@
+# Go E-commerce Cheatsheet
+
+Step-by-step instructions for building the monorepo:
+
+- **`site/`** — React frontend (later steps)
+- **`ws/`** — Go REST API (stdlib, PostgreSQL, Docker)
+
+Work through each file in order. Complete the checklist in one step before opening the next.
+
+## Steps
+
+| # | File | Goal |
+|---|------|------|
+| 1 | [01-initialize-ws.md](./cheatsheet//01-initialize-ws.md) | Module path, folder layout, config, health check |
+| 2 | [02-docker-and-migrations.md](./cheatsheet//02-docker-and-migrations.md) | Docker Postgres, **goose** migrations, indexes, seeder |
+
+## Conventions
+
+- **Module path:** `golang-monorepo` (imports like `golang-monorepo/internal/config`)
+- **You write code** in `ws/` and `site/`. This folder is instructions only.
+- **Stdlib only** for HTTP routing (`net/http`, Go 1.22+ method patterns). No Gin/Chi.
+- Libraries allowed where noted: `pgx`, **[goose](https://github.com/pressly/goose)**, `golang.org/x/time/rate`, etc.
