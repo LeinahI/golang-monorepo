@@ -1,0 +1,6 @@
+# Default credentials inserted by the user seeder (make seed).
+default_user:
+  name: Test User
+  email: test@example.com
+  password: G0l@ng2026
+  api_token: _bB3Hddr5oY9fn3iRb0XULS0cus3bbVk4

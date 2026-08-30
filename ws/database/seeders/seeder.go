@@ -15,9 +15,10 @@ type Seeder interface {
 }
 
 type Deps struct {
-	DB  *sql.DB
-	Cfg *config.Config
-	Enc *crypto.Encrypter
+	DB        *sql.DB
+	Cfg       *config.Config
+	SeederCfg *config.SeederConfig
+	Enc       *crypto.Encrypter
 }
 
 // RunAll is the DatabaseSeeder equivalent — call seeders in order.
