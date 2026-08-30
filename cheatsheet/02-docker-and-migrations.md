@@ -1438,4 +1438,4 @@ When everything passes, you are ready for **Step 03**:
 - Standard JSON response envelope
 - Thin handlers calling services
 
-Ask for `03-products-crud.md` when Step 02 is complete.
+Continue with [03-products-crud.md](./03-products-crud.md).

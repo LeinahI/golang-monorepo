@@ -1,0 +1,36 @@
+package domain
+
+import "time"
+
+type Product struct {
+	ID           string    `json:"id"`
+	CategoryID   string    `json:"category_id"`
+	CategorySlug string    `json:"category_slug,omitempty"`
+	Name         string    `json:"name"`
+	Slug         string    `json:"slug"`
+	Description  *string   `json:"description"`
+	Price        string    `json:"price"` // NUMERIC(12,2) as string — avoids float rounding
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+type CreateProductInput struct {
+	CategoryID  string  `json:"category_id"`
+	Name        string  `json:"name"`
+	Slug        string  `json:"slug"`
+	Description *string `json:"description"`
+	Price       string  `json:"price"`
+}
+
+type UpdateProductInput struct {
+	CategoryID  *string `json:"category_id"`
+	Name        *string `json:"name"`
+	Slug        *string `json:"slug"`
+	Description *string `json:"description"`
+	Price       *string `json:"price"`
+}
+
+type ListProductsFilter struct {
+	CategorySlug string
+	Query        string // matches name or slug (ILIKE)
+}
