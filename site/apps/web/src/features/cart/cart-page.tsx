@@ -25,7 +25,7 @@ export function CartPage() {
     (sum, i) => sum + parseFloat(i.price) * i.quantity,
     0,
   )
-  const hasPrestige = user?.prestige.active ?? false
+  const hasPrestige = user?.prestige?.active ?? false
   const discountEligible = hasPrestige && subtotal >= 800
   const estimatedDiscount = discountEligible ? subtotal * 0.3 : 0
   const estimatedTotal = subtotal - estimatedDiscount
@@ -73,6 +73,7 @@ export function CartPage() {
           <TableRow>
             <TableHead>Product</TableHead>
             <TableHead>Price</TableHead>
+            <TableHead>Remaining</TableHead>
             <TableHead className="w-[140px]">Qty</TableHead>
             <TableHead className="text-right">Line total</TableHead>
             <TableHead className="w-[60px]" />
@@ -83,6 +84,7 @@ export function CartPage() {
             <TableRow key={item.product_id}>
               <TableCell className="font-medium">{item.product_name}</TableCell>
               <TableCell>₱{item.price}</TableCell>
+              <TableCell>{item.stock}</TableCell>
               <TableCell>
                 <div className="flex items-center gap-1">
                   <Button
@@ -96,6 +98,7 @@ export function CartPage() {
                   <Button
                     variant="outline"
                     size="icon-sm"
+                    disabled={item.quantity >= item.stock}
                     onClick={() => updateQty(item.product_id, item.quantity + 1)}
                   >
                     <Plus className="size-4" />

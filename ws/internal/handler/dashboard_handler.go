@@ -34,6 +34,16 @@ func (h *DashboardHandler) Charts(w http.ResponseWriter, r *http.Request) {
 	response.OK(w, "Dashboard charts retrieved.", data)
 }
 
+func (h *DashboardHandler) PrestigeTrend(w http.ResponseWriter, r *http.Request) {
+	period := r.URL.Query().Get("period")
+	data, err := h.svc.PrestigeTrend(r.Context(), period)
+	if err != nil {
+		response.FromError(w, err)
+		return
+	}
+	response.OK(w, "Prestige trend retrieved.", data)
+}
+
 func (h *DashboardHandler) ListPrestige(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.svc.ListPrestige(r.Context())
 	if err != nil {

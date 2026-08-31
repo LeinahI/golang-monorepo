@@ -6,12 +6,12 @@ import { Button } from "@workspace/ui/components/button"
 import { ProductGrid } from "@/features/catalog/product-grid"
 import { useCategories } from "@/hooks/use-categories"
 import { useProducts } from "@/hooks/use-products"
-import { useCartStore } from "@/stores/cart-store"
 import { useAuthStore } from "@/stores/auth-store"
+import { useCartItemCount } from "@/hooks/use-server-cart"
 
 export function CatalogPage() {
   const user = useAuthStore((s) => s.user)
-  const cartCount = useCartStore((s) => s.totalItems())
+  const cartCount = useCartItemCount()
 
   const [categorySlug, setCategorySlug] = useState<string>("")
   const [page, setPage] = useState(1)

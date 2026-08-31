@@ -26,6 +26,14 @@ import {
 } from "@/api/orders"
 import { usePermissions } from "@/hooks/use-permissions"
 
+type OrderFilter = "pending" | "paid" | "cancelled"
+
+const ORDER_FILTERS: { value: OrderFilter; label: string }[] = [
+  { value: "pending", label: "Pending Orders" },
+  { value: "paid", label: "Completed Orders" },
+  { value: "cancelled", label: "Cancelled Orders" },
+]
+
 function resolveOrderNumber(raw: string): string {
   try {
     const parsed = JSON.parse(raw) as { order_number?: string }
@@ -41,10 +49,11 @@ export function PaymentsAdminPage() {
   const qc = useQueryClient()
   const [manualNumber, setManualNumber] = useState("")
   const [scanResult, setScanResult] = useState<string | null>(null)
+  const [orderFilter, setOrderFilter] = useState<OrderFilter>("pending")
 
-  const { data: pending = [] } = useQuery({
-    queryKey: ["admin", "orders", "pending"],
-    queryFn: () => fetchAdminOrders("pending"),
+  const { data: orders = [], isLoading } = useQuery({
+    queryKey: ["admin", "orders", orderFilter],
+    queryFn: () => fetchAdminOrders(orderFilter),
   })
 
   const payMutation = useMutation({
@@ -140,27 +149,53 @@ export function PaymentsAdminPage() {
       </div>
 
       <div>
-        <h2 className="mb-2 text-lg font-medium">Pending orders</h2>
+        <div className="mb-4 flex flex-wrap gap-2">
+          {ORDER_FILTERS.map(({ value, label }) => (
+            <Button
+              key={value}
+              variant={orderFilter === value ? "default" : "outline"}
+              onClick={() => setOrderFilter(value)}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>Order #</TableHead>
               <TableHead>Customer</TableHead>
+              <TableHead>Original price</TableHead>
               <TableHead>Total</TableHead>
               <TableHead>Created</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {pending.map((o) => (
-              <TableRow key={o.order_number}>
-                <TableCell className="font-mono text-sm">
-                  {o.order_number}
+            {isLoading ? (
+              <TableRow>
+                <TableCell colSpan={5} className="text-muted-foreground">
+                  Loading…
                 </TableCell>
-                <TableCell>{o.customer_email}</TableCell>
-                <TableCell>₱{o.total}</TableCell>
-                <TableCell>{new Date(o.created_at).toLocaleString()}</TableCell>
               </TableRow>
-            ))}
+            ) : orders.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={5} className="text-muted-foreground">
+                  No orders in this list.
+                </TableCell>
+              </TableRow>
+            ) : (
+              orders.map((o) => (
+                <TableRow key={o.order_number}>
+                  <TableCell className="font-mono text-sm">
+                    {o.order_number}
+                  </TableCell>
+                  <TableCell>{o.customer_email}</TableCell>
+                  <TableCell>₱{o.subtotal}</TableCell>
+                  <TableCell>₱{o.total}</TableCell>
+                  <TableCell>{new Date(o.created_at).toLocaleString()}</TableCell>
+                </TableRow>
+              ))
+            )}
           </TableBody>
         </Table>
       </div>

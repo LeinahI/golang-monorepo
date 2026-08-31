@@ -52,3 +52,22 @@ func HasPermission(permissions []Permission, resource Resource, action Action) b
 	}
 	return false
 }
+
+// StaffReadResources — any read on these grants admin-panel access.
+var StaffReadResources = []Resource{
+	ResourceCategories,
+	ResourceProducts,
+	ResourceUsers,
+	ResourcePayments,
+	ResourceUserPrestige,
+	ResourceRoles,
+}
+
+func HasStaffAccess(permissions []Permission) bool {
+	for _, resource := range StaffReadResources {
+		if HasPermission(permissions, resource, ActionRead) {
+			return true
+		}
+	}
+	return false
+}

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"strings"
 
 	"golang-monorepo/internal/domain"
 	"golang-monorepo/internal/repository"
@@ -34,6 +35,16 @@ func (s *DashboardService) Stats(ctx context.Context) (domain.DashboardStats, er
 		return domain.DashboardStats{}, err
 	}
 
+	expectedSales, err := s.products.SumPotentialSales(ctx)
+	if err != nil {
+		return domain.DashboardStats{}, err
+	}
+
+	cancelledOrders, err := s.orders.CountByStatus(ctx, domain.OrderStatusCancelled)
+	if err != nil {
+		return domain.DashboardStats{}, err
+	}
+
 	totalOrders, err := s.orders.CountAll(ctx)
 	if err != nil {
 		return domain.DashboardStats{}, err
@@ -60,33 +71,51 @@ func (s *DashboardService) Stats(ctx context.Context) (domain.DashboardStats, er
 	}
 
 	return domain.DashboardStats{
-		TotalSales:     totalSales,
-		TotalOrders:    totalOrders,
-		PendingOrders:  pendingOrders,
-		TotalProducts:  totalProducts,
-		TotalUsers:     totalUsers,
-		ActivePrestige: activePrestige,
+		TotalSales:      totalSales,
+		ExpectedSales:   expectedSales,
+		CancelledOrders: cancelledOrders,
+		TotalOrders:     totalOrders,
+		PendingOrders:   pendingOrders,
+		TotalProducts:   totalProducts,
+		TotalUsers:      totalUsers,
+		ActivePrestige:  activePrestige,
 	}, nil
 }
 
 func (s *DashboardService) Charts(ctx context.Context) (domain.DashboardCharts, error) {
-	sales, err := s.orders.SalesByDay(ctx, 7)
+	salesByProduct, err := s.orders.SalesByProduct(ctx, 8)
 	if err != nil {
 		return domain.DashboardCharts{}, err
 	}
-	byStatus, err := s.orders.CountGroupedByStatus(ctx)
-	if err != nil {
-		return domain.DashboardCharts{}, err
-	}
-	recent, err := s.orders.ListSummaries(ctx, "", 10)
-	if err != nil {
-		return domain.DashboardCharts{}, err
+	if salesByProduct == nil {
+		salesByProduct = []domain.ProductSalesPoint{}
 	}
 	return domain.DashboardCharts{
-		SalesByDay:     sales,
-		OrdersByStatus: byStatus,
-		RecentOrders:   recent,
+		SalesByProduct: salesByProduct,
 	}, nil
+}
+
+func (s *DashboardService) PrestigeTrend(ctx context.Context, period string) ([]domain.PrestigeTrendPoint, error) {
+	switch strings.ToLower(strings.TrimSpace(period)) {
+	case "monthly":
+		points, err := s.prestige.GrantsByWeek(ctx, 4)
+		if err != nil {
+			return nil, err
+		}
+		if points == nil {
+			return []domain.PrestigeTrendPoint{}, nil
+		}
+		return points, nil
+	default:
+		points, err := s.prestige.GrantsByDay(ctx, 7)
+		if err != nil {
+			return nil, err
+		}
+		if points == nil {
+			return []domain.PrestigeTrendPoint{}, nil
+		}
+		return points, nil
+	}
 }
 
 func (s *DashboardService) ListPrestige(ctx context.Context) ([]domain.PrestigePassRow, error) {

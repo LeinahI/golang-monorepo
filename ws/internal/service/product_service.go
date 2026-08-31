@@ -103,6 +103,9 @@ func (s *ProductService) validateCreate(in domain.CreateProductInput) error {
 	} else if !pricePattern.MatchString(in.Price) {
 		fieldErrors = append(fieldErrors, "price must be a positive number with up to 2 decimal places")
 	}
+	if in.Stock < 0 {
+		fieldErrors = append(fieldErrors, "stock cannot be negative")
+	}
 
 	if len(fieldErrors) > 0 {
 		return fmt.Errorf("%w: %s", domain.ErrInvalid, strings.Join(fieldErrors, "; "))
@@ -134,6 +137,9 @@ func (s *ProductService) validateUpdate(in domain.UpdateProductInput) error {
 		if !pricePattern.MatchString(price) {
 			fieldErrors = append(fieldErrors, "price must be a positive number with up to 2 decimal places")
 		}
+	}
+	if in.Stock != nil && *in.Stock < 0 {
+		fieldErrors = append(fieldErrors, "stock cannot be negative")
 	}
 
 	if len(fieldErrors) > 0 {

@@ -54,12 +54,10 @@ export const router = createBrowserRouter([
             element: <AdminLayout />,
             children: [
               { index: true, element: <AdminIndexRedirect /> },
+              { path: "dashboard", element: <DashboardPage /> },
               {
                 element: <RequirePermission resource="products" />,
-                children: [
-                  { path: "dashboard", element: <DashboardPage /> },
-                  { path: "products", element: <ProductsAdminPage /> },
-                ],
+                children: [{ path: "products", element: <ProductsAdminPage /> }],
               },
               {
                 element: <RequirePermission resource="categories" />,

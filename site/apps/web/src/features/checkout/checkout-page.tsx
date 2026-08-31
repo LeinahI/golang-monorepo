@@ -1,38 +1,55 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { QRCodeSVG } from "qrcode.react"
+import { useQueryClient } from "@tanstack/react-query"
 
 import { Button } from "@workspace/ui/components/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card"
+import { Skeleton } from "@workspace/ui/components/skeleton"
 import { createOrder } from "@/api/orders"
-import { useCartStore } from "@/stores/cart-store"
+import { useServerCart } from "@/hooks/use-server-cart"
 
 export function CheckoutPage() {
   const navigate = useNavigate()
-  const items = useCartStore((s) => s.items)
-  const clearCart = useCartStore((s) => s.clearCart)
+  const qc = useQueryClient()
+  const { data: items = [], isLoading, error: loadError } = useServerCart()
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<Awaited<ReturnType<typeof createOrder>> | null>(null)
 
+  const itemCount = items.reduce((sum, i) => sum + i.quantity, 0)
+
   async function handleCheckout() {
+    if (items.length === 0) return
     setLoading(true)
     setError(null)
     try {
       const order = await createOrder({
         items: items.map((i) => ({
-          product_id: i.product.id,
+          product_id: i.product_id,
           quantity: i.quantity,
         })),
       })
-      clearCart()
+      await qc.invalidateQueries({ queryKey: ["cart"] })
       setResult(order)
     } catch (err) {
       setError(err instanceof Error ? err.message : "Checkout failed")
     } finally {
       setLoading(false)
     }
+  }
+
+  if (isLoading) {
+    return <Skeleton className="mx-auto h-48 max-w-md w-full" />
+  }
+
+  if (loadError) {
+    return (
+      <p className="text-destructive text-sm">
+        {loadError instanceof Error ? loadError.message : "Failed to load cart"}
+      </p>
+    )
   }
 
   if (result) {
@@ -83,11 +100,15 @@ export function CheckoutPage() {
     <div className="mx-auto max-w-md space-y-4">
       <h1 className="text-2xl font-semibold">Confirm checkout</h1>
       <p className="text-muted-foreground text-sm">
-        {items.length} item(s). You will receive a QR code and order number to
+        {itemCount} item(s). You will receive a QR code and order number to
         pay at the counter — no online payment.
       </p>
       {error && <p className="text-destructive text-sm">{error}</p>}
-      <Button className="w-full" disabled={loading} onClick={handleCheckout}>
+      <Button
+        className="w-full"
+        disabled={loading || itemCount === 0}
+        onClick={handleCheckout}
+      >
         {loading ? "Placing order…" : "Place order"}
       </Button>
       <Button variant="outline" className="w-full" onClick={() => navigate("/cart")}>

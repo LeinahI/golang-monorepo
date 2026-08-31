@@ -114,6 +114,78 @@ func (r *OrderRepository) GetByOrderNumber(ctx context.Context, orderNumber stri
 	return o, orderID, userID, nil
 }
 
+func (r *OrderRepository) MarkPaidAndDecrementStock(ctx context.Context, orderID int64) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	res, err := tx.ExecContext(ctx, `
+		UPDATE orders
+		SET status = 'paid', updated_at = NOW()
+		WHERE id = $1 AND status = 'pending'
+	`, orderID)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return fmt.Errorf("%w: order not pending", domain.ErrInvalid)
+	}
+
+	rows, err := tx.QueryContext(ctx, `
+		SELECT oi.product_id, oi.quantity, p.name
+		FROM order_items oi
+		JOIN products p ON p.id = oi.product_id
+		WHERE oi.order_id = $1
+	`, orderID)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+
+	type line struct {
+		productID int64
+		quantity  int
+		name      string
+	}
+	var lines []line
+	for rows.Next() {
+		var l line
+		if err := rows.Scan(&l.productID, &l.quantity, &l.name); err != nil {
+			return err
+		}
+		lines = append(lines, l)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	for _, l := range lines {
+		res, err := tx.ExecContext(ctx, `
+			UPDATE products
+			SET stock = stock - $1, updated_at = NOW()
+			WHERE id = $2 AND stock >= $1
+		`, l.quantity, l.productID)
+		if err != nil {
+			return err
+		}
+		affected, err := res.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if affected == 0 {
+			return fmt.Errorf("%w: insufficient stock for %s", domain.ErrInvalid, l.name)
+		}
+	}
+
+	return tx.Commit()
+}
+
 func (r *OrderRepository) MarkPaid(ctx context.Context, orderID int64) error {
 	res, err := r.db.ExecContext(ctx, `
 		UPDATE orders
@@ -215,7 +287,7 @@ func (r *OrderRepository) SalesByDay(ctx context.Context, days int) ([]domain.Sa
 		       COALESCE(SUM(total), 0)::text
 		FROM orders
 		WHERE status = 'paid'
-		  AND created_at >= NOW() - ($1 || ' days')::interval
+		  AND created_at >= NOW() - make_interval(days => $1)
 		GROUP BY d
 		ORDER BY d ASC
 	`, days)
@@ -251,6 +323,37 @@ func (r *OrderRepository) CountGroupedByStatus(ctx context.Context) ([]domain.St
 			return nil, err
 		}
 		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+func (r *OrderRepository) SalesByProduct(ctx context.Context, limit int) ([]domain.ProductSalesPoint, error) {
+	if limit <= 0 {
+		limit = 10
+	}
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT p.name,
+		       COALESCE(SUM(oi.quantity * oi.unit_price), 0)::text,
+		       COALESCE(SUM(oi.quantity), 0)::int
+		FROM order_items oi
+		JOIN orders o ON o.id = oi.order_id AND o.status = 'paid'
+		JOIN products p ON p.id = oi.product_id
+		GROUP BY p.id, p.name
+		ORDER BY SUM(oi.quantity * oi.unit_price) DESC
+		LIMIT $1
+	`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := []domain.ProductSalesPoint{}
+	for rows.Next() {
+		var p domain.ProductSalesPoint
+		if err := rows.Scan(&p.ProductName, &p.Total, &p.Quantity); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
 	}
 	return out, rows.Err()
 }

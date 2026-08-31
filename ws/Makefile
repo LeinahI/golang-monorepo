@@ -33,6 +33,9 @@ key-generate:
 seed:
 	go run ./cmd/seed
 
+run-api:
+	go run ./cmd/api
+
 docker-db-up:
 	docker compose -f deployments/docker-compose.yml up -d db
 

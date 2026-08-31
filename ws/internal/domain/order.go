@@ -42,9 +42,18 @@ type OrderSummary struct {
 }
 
 type DashboardCharts struct {
-	SalesByDay     []SalesDayPoint `json:"sales_by_day"`
-	OrdersByStatus []StatusCount   `json:"orders_by_status"`
-	RecentOrders   []OrderSummary  `json:"recent_orders"`
+	SalesByProduct []ProductSalesPoint `json:"sales_by_product"`
+}
+
+type ProductSalesPoint struct {
+	ProductName string `json:"product_name"`
+	Total       string `json:"total"`
+	Quantity    int    `json:"quantity"`
+}
+
+type PrestigeTrendPoint struct {
+	Label string `json:"label"`
+	Count int    `json:"count"`
 }
 
 type SalesDayPoint struct {
@@ -69,10 +78,12 @@ type CreateOrderResponse struct {
 }
 
 type DashboardStats struct {
-	TotalSales     string `json:"total_sales"`
-	TotalOrders    int    `json:"total_orders"`
-	PendingOrders  int    `json:"pending_orders"`
-	TotalProducts  int    `json:"total_products"`
-	TotalUsers     int    `json:"total_users"`
-	ActivePrestige int    `json:"active_prestige"`
+	TotalSales      string `json:"total_sales"`
+	ExpectedSales   string `json:"expected_sales"`
+	CancelledOrders int    `json:"cancelled_orders"`
+	TotalOrders     int    `json:"total_orders"`
+	PendingOrders   int    `json:"pending_orders"`
+	TotalProducts   int    `json:"total_products"`
+	TotalUsers      int    `json:"total_users"`
+	ActivePrestige  int    `json:"active_prestige"`
 }

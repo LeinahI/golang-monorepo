@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Pencil, Plus, Trash2 } from "lucide-react"
 
 import {
@@ -90,6 +90,7 @@ export function ProductsAdminPage() {
               <TableHead>Name</TableHead>
               <TableHead>Slug</TableHead>
               <TableHead>Price</TableHead>
+              <TableHead>Remaining</TableHead>
               <TableHead>Category</TableHead>
               {(can("products", "update") || can("products", "delete")) && (
                 <TableHead className="w-[120px]">Actions</TableHead>
@@ -99,7 +100,7 @@ export function ProductsAdminPage() {
           <TableBody>
             {products.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={5} className="text-muted-foreground">
+                <TableCell colSpan={6} className="text-muted-foreground">
                   No products yet.
                 </TableCell>
               </TableRow>
@@ -109,6 +110,7 @@ export function ProductsAdminPage() {
                   <TableCell>{product.name}</TableCell>
                   <TableCell>{product.slug}</TableCell>
                   <TableCell>{product.price}</TableCell>
+                  <TableCell>{product.stock}</TableCell>
                   <TableCell>{product.category_slug ?? "—"}</TableCell>
                   {(can("products", "update") || can("products", "delete")) && (
                     <TableCell>
@@ -206,27 +208,33 @@ function ProductFormDialog({
   const [slug, setSlug] = useState("")
   const [description, setDescription] = useState("")
   const [price, setPrice] = useState("")
+  const [stock, setStock] = useState("0")
   const [formError, setFormError] = useState<string | null>(null)
 
   const pending = createMutation.isPending || updateMutation.isPending
 
-  function resetFromProduct(p: Product | null) {
-    setCategoryId(p?.category_id ?? categories[0]?.id ?? "")
-    setName(p?.name ?? "")
-    setSlug(p?.slug ?? "")
-    setDescription(p?.description ?? "")
-    setPrice(p?.price ?? "")
-    setFormError(null)
+  function resolveCategoryId(p: Product | null) {
+    if (!p) return categories[0]?.id ?? ""
+    if (p.category_id) return p.category_id
+    if (p.category_slug) {
+      return categories.find((c) => c.slug === p.category_slug)?.id ?? ""
+    }
+    return categories[0]?.id ?? ""
   }
 
+  useEffect(() => {
+    if (!open) return
+    setCategoryId(resolveCategoryId(product))
+    setName(product?.name ?? "")
+    setSlug(product?.slug ?? "")
+    setDescription(product?.description ?? "")
+    setPrice(product?.price ?? "")
+    setStock(String(product?.stock ?? 0))
+    setFormError(null)
+  }, [open, product, categories])
+
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (next) resetFromProduct(product)
-        onOpenChange(next)
-      }}
-    >
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{isEdit ? "Edit product" : "New product"}</DialogTitle>
@@ -237,12 +245,19 @@ function ProductFormDialog({
             e.preventDefault()
             setFormError(null)
 
+            const stockNum = parseInt(stock, 10)
+            if (Number.isNaN(stockNum) || stockNum < 0) {
+              setFormError("Remaining stock must be 0 or greater")
+              return
+            }
+
             const payload = {
               category_id: categoryId,
               name: name.trim(),
               slug: slug.trim().toLowerCase(),
               description: description.trim() || null,
               price: price.trim(),
+              stock: stockNum,
             }
 
             if (isEdit && product) {
@@ -319,6 +334,17 @@ function ProductFormDialog({
               value={price}
               onChange={(e) => setPrice(e.target.value)}
               placeholder="19.99"
+              required
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="product-stock">Remaining stock</Label>
+            <Input
+              id="product-stock"
+              type="number"
+              min={0}
+              value={stock}
+              onChange={(e) => setStock(e.target.value)}
               required
             />
           </div>

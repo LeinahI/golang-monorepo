@@ -33,6 +33,8 @@ export const useAuthStore = create<AuthState>()(
       can: (resource, action) => {
         const user = get().user
         if (!user) return false
+        // Match backend: super_admin bypasses permission checks
+        if (user.roles.includes("super_admin")) return true
         return user.permissions.some(
           (p) => p.resource === resource && p.action === action
         )

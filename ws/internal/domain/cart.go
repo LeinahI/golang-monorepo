@@ -5,6 +5,7 @@ type CartItem struct {
 	ProductName string `json:"product_name"`
 	ProductSlug string `json:"product_slug"`
 	Price       string `json:"price"`
+	Stock       int    `json:"stock"`
 	Quantity    int    `json:"quantity"`
 }
 

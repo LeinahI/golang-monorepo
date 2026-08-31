@@ -6,6 +6,7 @@ export type ServerCartItem = {
   product_name: string
   product_slug: string
   price: string
+  stock: number
   quantity: number
 }
 

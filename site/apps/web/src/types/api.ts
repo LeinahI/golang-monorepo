@@ -21,6 +21,7 @@ export type Product = {
   slug: string
   description: string | null
   price: string
+  stock: number
   created_at: string
   updated_at: string
 }
@@ -50,6 +51,7 @@ export type CreateProductInput = {
   slug: string
   description?: string | null
   price: string
+  stock: number
 }
 
 export type UpdateProductInput = {
@@ -58,6 +60,7 @@ export type UpdateProductInput = {
   slug?: string
   description?: string | null
   price?: string
+  stock?: number
 }
 
 export type CreateCategoryInput = {
@@ -131,6 +134,8 @@ export type CreateOrderResponse = {
 
 export type DashboardStats = {
   total_sales: string
+  expected_sales: string
+  cancelled_orders: number
   total_orders: number
   pending_orders: number
   total_products: number
@@ -162,6 +167,17 @@ export type OrderSummary = {
   created_at: string
 }
 
+export type ProductSalesPoint = {
+  product_name: string
+  total: string
+  quantity: number
+}
+
+export type PrestigeTrendPoint = {
+  label: string
+  count: number
+}
+
 export type SalesDayPoint = {
   date: string
   total: string
@@ -173,9 +189,7 @@ export type StatusCount = {
 }
 
 export type DashboardCharts = {
-  sales_by_day: SalesDayPoint[]
-  orders_by_status: StatusCount[]
-  recent_orders: OrderSummary[]
+  sales_by_product: ProductSalesPoint[]
 }
 
 export type PrestigePassRow = {
@@ -192,7 +206,18 @@ export type PrestigePassRow = {
 export type RoleWithPermissions = {
   slug: string
   name: string
+  user_count: number
   permissions: Permission[]
+}
+
+export type CreateRoleInput = {
+  name: string
+  slug: string
+}
+
+export type UpdateRoleInput = {
+  name: string
+  slug: string
 }
 
 export type AdminUser = {

@@ -88,3 +88,59 @@ func (r *PrestigeRepository) ListAll(ctx context.Context) ([]domain.PrestigePass
 	}
 	return out, rows.Err()
 }
+
+func (r *PrestigeRepository) GrantsByDay(ctx context.Context, days int) ([]domain.PrestigeTrendPoint, error) {
+	if days <= 0 {
+		days = 7
+	}
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT to_char(granted_at::date, 'Dy') AS label,
+		       COUNT(*)::int
+		FROM user_prestige
+		WHERE granted_at >= NOW() - make_interval(days => $1)
+		GROUP BY granted_at::date, label
+		ORDER BY MIN(granted_at::date) ASC
+	`, days)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := []domain.PrestigeTrendPoint{}
+	for rows.Next() {
+		var p domain.PrestigeTrendPoint
+		if err := rows.Scan(&p.Label, &p.Count); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+func (r *PrestigeRepository) GrantsByWeek(ctx context.Context, weeks int) ([]domain.PrestigeTrendPoint, error) {
+	if weeks <= 0 {
+		weeks = 4
+	}
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT 'W' || to_char(date_trunc('week', granted_at), 'WW') AS label,
+		       COUNT(*)::int
+		FROM user_prestige
+		WHERE granted_at >= NOW() - make_interval(weeks => $1)
+		GROUP BY date_trunc('week', granted_at), label
+		ORDER BY date_trunc('week', granted_at) ASC
+	`, weeks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := []domain.PrestigeTrendPoint{}
+	for rows.Next() {
+		var p domain.PrestigeTrendPoint
+		if err := rows.Scan(&p.Label, &p.Count); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}

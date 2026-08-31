@@ -1,21 +1,12 @@
 import { Navigate } from "react-router-dom"
 
-import { usePermissions } from "@/hooks/use-permissions"
+import { useAuthStore } from "@/stores/auth-store"
 
 export function AdminIndexRedirect() {
-  const { can } = usePermissions()
+  const hasAdminAccess = useAuthStore((s) => s.hasAdminAccess)
 
-  if (can("products", "read")) {
+  if (hasAdminAccess()) {
     return <Navigate to="/admin/dashboard" replace />
-  }
-  if (can("categories", "read")) {
-    return <Navigate to="/admin/categories" replace />
-  }
-  if (can("user_prestige", "read")) {
-    return <Navigate to="/admin/prestige" replace />
-  }
-  if (can("payments", "read")) {
-    return <Navigate to="/admin/payments" replace />
   }
 
   return <Navigate to="/" replace />

@@ -17,7 +17,7 @@ func NewCartRepository(db *sql.DB) *CartRepository {
 
 func (r *CartRepository) ListForUser(ctx context.Context, userID int64) ([]domain.CartItem, error) {
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT p.uuid, p.name, p.slug, p.price::text, ci.quantity
+		SELECT p.uuid, p.name, p.slug, p.price::text, p.stock, ci.quantity
 		FROM cart_items ci
 		JOIN products p ON p.id = ci.product_id
 		WHERE ci.user_id = $1
@@ -31,7 +31,7 @@ func (r *CartRepository) ListForUser(ctx context.Context, userID int64) ([]domai
 	items := []domain.CartItem{}
 	for rows.Next() {
 		var item domain.CartItem
-		if err := rows.Scan(&item.ProductID, &item.ProductName, &item.ProductSlug, &item.Price, &item.Quantity); err != nil {
+		if err := rows.Scan(&item.ProductID, &item.ProductName, &item.ProductSlug, &item.Price, &item.Stock, &item.Quantity); err != nil {
 			return nil, err
 		}
 		items = append(items, item)

@@ -51,7 +51,7 @@ func (r *ProductRepository) ListPaginated(ctx context.Context, filter domain.Lis
 
 	query := fmt.Sprintf(`
 		SELECT p.uuid, c.uuid, c.slug, p.name, p.slug, p.description, p.price::text,
-		       p.created_at, p.updated_at
+		       p.stock, p.created_at, p.updated_at
 		FROM products p
 		JOIN product_categories c ON c.id = p.category_id
 		%s
@@ -86,7 +86,7 @@ func (r *ProductRepository) ListPaginated(ctx context.Context, filter domain.Lis
 func (r *ProductRepository) GetByUUID(ctx context.Context, productUUID string) (domain.Product, error) {
 	row := r.db.QueryRowContext(ctx, `
 		SELECT p.uuid, c.uuid, c.slug, p.name, p.slug, p.description, p.price::text,
-		       p.created_at, p.updated_at
+		       p.stock, p.created_at, p.updated_at
 		FROM products p
 		JOIN product_categories c ON c.id = p.category_id
 		WHERE p.uuid = $1
@@ -101,12 +101,12 @@ func (r *ProductRepository) GetByUUID(ctx context.Context, productUUID string) (
 
 func (r *ProductRepository) Create(ctx context.Context, in domain.CreateProductInput) (domain.Product, error) {
 	row := r.db.QueryRowContext(ctx, `
-		INSERT INTO products (category_id, name, slug, description, price)
-		SELECT c.id, $2, $3, $4, $5::numeric
+		INSERT INTO products (category_id, name, slug, description, price, stock)
+		SELECT c.id, $2, $3, $4, $5::numeric, $6
 		FROM product_categories c
 		WHERE c.uuid = $1
 		RETURNING uuid
-	`, in.CategoryID, in.Name, in.Slug, in.Description, in.Price)
+	`, in.CategoryID, in.Name, in.Slug, in.Description, in.Price, in.Stock)
 
 	var productUUID string
 	err := row.Scan(&productUUID)
@@ -153,6 +153,11 @@ func (r *ProductRepository) UpdateByUUID(ctx context.Context, productUUID string
 	if in.Price != nil {
 		sets = append(sets, fmt.Sprintf("price = $%d::numeric", argN))
 		args = append(args, *in.Price)
+		argN++
+	}
+	if in.Stock != nil {
+		sets = append(sets, fmt.Sprintf("stock = $%d", argN))
+		args = append(args, *in.Stock)
 		argN++
 	}
 
@@ -214,7 +219,7 @@ func scanProduct(row scannable) (domain.Product, error) {
 	err := row.Scan(
 		&p.ID, &p.CategoryID, &p.CategorySlug,
 		&p.Name, &p.Slug, &desc, &p.Price,
-		&p.CreatedAt, &p.UpdatedAt,
+		&p.Stock, &p.CreatedAt, &p.UpdatedAt,
 	)
 	if err != nil {
 		return domain.Product{}, err
@@ -243,4 +248,18 @@ func (r *ProductRepository) CountAll(ctx context.Context) (int, error) {
 	var count int
 	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM products`).Scan(&count)
 	return count, err
+}
+
+func (r *ProductRepository) SumPotentialSales(ctx context.Context) (string, error) {
+	var total sql.NullString
+	err := r.db.QueryRowContext(ctx, `
+		SELECT COALESCE(SUM(price * stock), 0)::text FROM products
+	`).Scan(&total)
+	if err != nil {
+		return "0.00", err
+	}
+	if !total.Valid {
+		return "0.00", nil
+	}
+	return total.String, nil
 }

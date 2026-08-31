@@ -39,6 +39,7 @@ func NewRouter(cfg *config.Config, db *sql.DB) http.Handler {
 	perm := func(resource domain.Resource, action domain.Action) func(http.Handler) http.Handler {
 		return middleware.RequirePermission(resource, action)
 	}
+	staff := middleware.RequireStaff()
 
 	prestigeRepo = repository.NewPrestigeRepository(db)
 
@@ -47,7 +48,7 @@ func NewRouter(cfg *config.Config, db *sql.DB) http.Handler {
 
 	orderRepo := repository.NewOrderRepository(db)
 	cartRepo := repository.NewCartRepository(db)
-	cartSvc := service.NewCartService(cartRepo, userRepo)
+	cartSvc := service.NewCartService(cartRepo, userRepo, productRepo)
 	carts := NewCartHandler(cartSvc)
 
 	orderSvc := service.NewOrderService(orderRepo, productRepo, userRepo, prestigeRepo, cartRepo)
@@ -99,14 +100,19 @@ func NewRouter(cfg *config.Config, db *sql.DB) http.Handler {
 		Chain(http.HandlerFunc(orders.ConfirmPayment), authenticate,
 			perm(domain.ResourcePayments, domain.ActionUpdate)))
 
-	// Admin dashboard stats
+	// Admin dashboard — any staff role with admin-panel access
 	mux.Handle("GET /api/v1/admin/dashboard",
-		Chain(http.HandlerFunc(dashboard.Stats), authenticate,
-			perm(domain.ResourceProducts, domain.ActionRead)))
+		Chain(http.HandlerFunc(dashboard.Stats), authenticate, staff))
 
 	// Admin roles
 	mux.Handle("GET /api/v1/admin/roles",
 		Chain(http.HandlerFunc(roleAdmin.List), authenticate, perm(domain.ResourceRoles, domain.ActionRead)))
+	mux.Handle("POST /api/v1/admin/roles",
+		Chain(http.HandlerFunc(roleAdmin.Create), authenticate, perm(domain.ResourceRoles, domain.ActionCreate)))
+	mux.Handle("PATCH /api/v1/admin/roles/{slug}",
+		Chain(http.HandlerFunc(roleAdmin.Update), authenticate, perm(domain.ResourceRoles, domain.ActionUpdate)))
+	mux.Handle("DELETE /api/v1/admin/roles/{slug}",
+		Chain(http.HandlerFunc(roleAdmin.Delete), authenticate, perm(domain.ResourceRoles, domain.ActionDelete)))
 	mux.Handle("PUT /api/v1/admin/roles/{slug}/permissions",
 		Chain(http.HandlerFunc(roleAdmin.UpdatePermissions), authenticate, perm(domain.ResourceRoles, domain.ActionUpdate)))
 
@@ -135,7 +141,9 @@ func NewRouter(cfg *config.Config, db *sql.DB) http.Handler {
 		Chain(http.HandlerFunc(orders.Cancel), authenticate, perm(domain.ResourcePayments, domain.ActionUpdate)))
 
 	mux.Handle("GET /api/v1/admin/dashboard/charts",
-		Chain(http.HandlerFunc(dashboard.Charts), authenticate, perm(domain.ResourceProducts, domain.ActionRead)))
+		Chain(http.HandlerFunc(dashboard.Charts), authenticate, staff))
+	mux.Handle("GET /api/v1/admin/dashboard/prestige-trend",
+		Chain(http.HandlerFunc(dashboard.PrestigeTrend), authenticate, staff))
 	var h http.Handler = mux
 	h = middleware.Logging(h)
 	h = middleware.CORS(cfg, h)

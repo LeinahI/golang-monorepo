@@ -9,12 +9,17 @@ import (
 )
 
 type CartService struct {
-	carts *repository.CartRepository
-	users *repository.UserRepository
+	carts    *repository.CartRepository
+	users    *repository.UserRepository
+	products *repository.ProductRepository
 }
 
-func NewCartService(carts *repository.CartRepository, users *repository.UserRepository) *CartService {
-	return &CartService{carts: carts, users: users}
+func NewCartService(
+	carts *repository.CartRepository,
+	users *repository.UserRepository,
+	products *repository.ProductRepository,
+) *CartService {
+	return &CartService{carts: carts, users: users, products: products}
 }
 
 func (s *CartService) List(ctx context.Context, userUUID string) ([]domain.CartItem, error) {
@@ -40,6 +45,16 @@ func (s *CartService) Sync(ctx context.Context, userUUID string, in domain.SyncC
 	for _, line := range in.Items {
 		if line.Quantity <= 0 {
 			return nil, fmt.Errorf("%w: quantity must be positive", domain.ErrInvalid)
+		}
+		product, err := s.products.GetByUUID(ctx, line.ProductID)
+		if err != nil {
+			return nil, err
+		}
+		if line.Quantity > product.Stock {
+			return nil, fmt.Errorf(
+				"%w: insufficient stock for %s (requested %d, available %d)",
+				domain.ErrInvalid, product.Name, line.Quantity, product.Stock,
+			)
 		}
 	}
 	if err := s.carts.ReplaceForUser(ctx, userID, in.Items); err != nil {

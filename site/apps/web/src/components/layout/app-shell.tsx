@@ -3,12 +3,12 @@ import { ShoppingCart, Store } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
 import { Badge } from "@workspace/ui/components/badge"
-import { useCartStore } from "@/stores/cart-store"
 import { useAuthStore } from "@/stores/auth-store"
+import { useCartItemCount } from "@/hooks/use-server-cart"
 import { notify } from "@/lib/notify"
 
 export function AppShell() {
-  const cartCount = useCartStore((s) => s.totalItems())
+  const cartCount = useCartItemCount()
   const user = useAuthStore((s) => s.user)
   const hasAdminAccess = useAuthStore((s) => s.hasAdminAccess)
   const isStaff = useAuthStore((s) => s.isStaff)

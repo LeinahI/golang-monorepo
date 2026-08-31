@@ -9,9 +9,9 @@ import type { AdminResource } from "@/types/api"
 const navItems: {
   to: string
   label: string
-  resource: AdminResource
+  resource?: AdminResource
 }[] = [
-  { to: "/admin/dashboard", label: "Dashboard", resource: "products" },
+  { to: "/admin/dashboard", label: "Dashboard" },
   { to: "/admin/products", label: "Products", resource: "products" },
   { to: "/admin/categories", label: "Categories", resource: "categories" },
   { to: "/admin/prestige", label: "User Prestige", resource: "user_prestige" },
@@ -22,9 +22,12 @@ const navItems: {
 
 export function AdminLayout() {
   const { can } = usePermissions()
+  const hasAdminAccess = useAuthStore((s) => s.hasAdminAccess)
   const clearSession = useAuthStore((s) => s.clearSession)
   const navigate = useNavigate()
-  const visible = navItems.filter((item) => can(item.resource, "read"))
+  const visible = navItems.filter(
+    (item) => !item.resource || can(item.resource, "read"),
+  )
 
   function handleLogout() {
     notify.loggedOut()
@@ -32,7 +35,7 @@ export function AdminLayout() {
     navigate("/login", { replace: true })
   }
 
-  if (visible.length === 0) {
+  if (!hasAdminAccess()) {
     return (
       <div className="mx-auto max-w-lg space-y-4 py-12 text-center">
         <h1 className="text-xl font-semibold">No admin access</h1>

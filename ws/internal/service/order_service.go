@@ -56,12 +56,29 @@ func (s *OrderService) Create(ctx context.Context, userUUID string, in domain.Cr
 
 	var subtotal float64
 	items := make([]repository.CreateOrderItemParams, 0, len(in.Items))
+	requestedQty := map[string]int{}
 
 	for _, line := range in.Items {
 		if line.Quantity <= 0 {
 			return domain.CreateOrderResponse{}, fmt.Errorf("%w: quantity must be positive", domain.ErrInvalid)
 		}
+		requestedQty[line.ProductID] += line.Quantity
+	}
 
+	for productUUID, totalQty := range requestedQty {
+		product, err := s.products.GetByUUID(ctx, productUUID)
+		if err != nil {
+			return domain.CreateOrderResponse{}, err
+		}
+		if totalQty > product.Stock {
+			return domain.CreateOrderResponse{}, fmt.Errorf(
+				"%w: insufficient stock for %s (requested %d, available %d)",
+				domain.ErrInvalid, product.Name, totalQty, product.Stock,
+			)
+		}
+	}
+
+	for _, line := range in.Items {
 		product, err := s.products.GetByUUID(ctx, line.ProductID)
 		if err != nil {
 			return domain.CreateOrderResponse{}, err
@@ -134,7 +151,7 @@ func (s *OrderService) ConfirmPayment(ctx context.Context, orderNumber string) (
 		return domain.Order{}, fmt.Errorf("%w: order is not pending", domain.ErrInvalid)
 	}
 
-	if err := s.orders.MarkPaid(ctx, orderID); err != nil {
+	if err := s.orders.MarkPaidAndDecrementStock(ctx, orderID); err != nil {
 		return domain.Order{}, err
 	}
 	order.Status = domain.OrderStatusPaid
