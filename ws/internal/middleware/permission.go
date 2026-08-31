@@ -1,18 +1,12 @@
 package middleware
 
 import (
-	"net/http"
-
 	"golang-monorepo/internal/domain"
 	"golang-monorepo/internal/handler/response"
+	"net/http"
 )
 
-func RequireRoles(roles ...domain.Role) func(http.Handler) http.Handler {
-	allowed := make(map[domain.Role]struct{}, len(roles))
-	for _, role := range roles {
-		allowed[role] = struct{}{}
-	}
-
+func RequirePermission(resource domain.Resource, action domain.Action) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			claims, ok := domain.UserFromContext(r.Context())
@@ -21,12 +15,13 @@ func RequireRoles(roles ...domain.Role) func(http.Handler) http.Handler {
 				return
 			}
 
-			if _, ok := allowed[claims.Role]; !ok {
-				response.Fail(w, http.StatusForbidden, "Forbidden.", nil)
+			// super_admin bypasses checks (has all permissions in DB anyway)
+			if claims.IsSuperAdmin || domain.HasPermission(claims.Permissions, resource, action) {
+				next.ServeHTTP(w, r)
 				return
 			}
 
-			next.ServeHTTP(w, r)
+			response.Fail(w, http.StatusForbidden, "Forbidden.", nil)
 		})
 	}
 }

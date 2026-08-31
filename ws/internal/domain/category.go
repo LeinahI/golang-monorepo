@@ -9,3 +9,13 @@ type Category struct {
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
+
+type CreateCategoryInput struct {
+	Name string `json:"name"`
+	Slug string `json:"slug"`
+}
+
+type UpdateCategoryInput struct {
+	Name *string `json:"name"`
+	Slug *string `json:"slug"`
+}

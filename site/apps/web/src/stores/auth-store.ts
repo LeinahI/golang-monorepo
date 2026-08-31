@@ -1,14 +1,14 @@
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
 
-import type { PublicUser, UserRole } from "@/types/api"
+import type { AdminResource, PermissionAction, PublicUser } from "@/types/api"
 
 type AuthState = {
   user: PublicUser | null
   token: string | null
   setSession: (user: PublicUser, token: string) => void
   clearSession: () => void
-  hasRole: (...roles: UserRole[]) => boolean
+  can: (resource: AdminResource, action: PermissionAction) => boolean
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -18,11 +18,15 @@ export const useAuthStore = create<AuthState>()(
       token: null,
       setSession: (user, token) => set({ user, token }),
       clearSession: () => set({ user: null, token: null }),
-      hasRole: (...roles) => {
+      can: (resource, action) => {
         const user = get().user
-        return user ? roles.includes(user.role) : false
+        if (!user) return false
+        if (user.roles.includes("super_admin")) return true
+        return user.permissions.some(
+          (p) => p.resource === resource && p.action === action,
+        )
       },
     }),
-    { name: "auth-storage" }
-  )
+    { name: "auth-storage" },
+  ),
 )

@@ -14,11 +14,11 @@ type SeederConfig struct {
 }
 
 type SeederDemoUser struct {
-	Name     string `yaml:"name"`
-	Email    string `yaml:"email"`
-	Password string `yaml:"password"`
-	Role     string `yaml:"role"`
-	APIToken string `yaml:"api_token"`
+	Name     string   `yaml:"name"`
+	Email    string   `yaml:"email"`
+	Password string   `yaml:"password"`
+	Roles    []string `yaml:"roles"`
+	APIToken string   `yaml:"api_token"`
 }
 
 func LoadSeederConfig(path string) (*SeederConfig, error) {
@@ -50,8 +50,8 @@ func LoadSeederConfig(path string) (*SeederConfig, error) {
 		if user.Password == "" {
 			return nil, fmt.Errorf("seeder config %q: demo_users[%d].password is required", path, i)
 		}
-		if user.Role == "" {
-			return nil, fmt.Errorf("seeder config %q: demo_users[%d].role is required", path, i)
+		if len(user.Roles) == 0 {
+			return nil, fmt.Errorf("seeder config %q: demo_users[%d].roles is required", path, i)
 		}
 		if user.APIToken == "" {
 			return nil, fmt.Errorf("seeder config %q: demo_users[%d].api_token is required", path, i)

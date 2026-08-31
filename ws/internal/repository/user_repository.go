@@ -18,53 +18,65 @@ func NewUserRepository(db *sql.DB) *UserRepository {
 
 func (r *UserRepository) GetByEmail(ctx context.Context, email string) (domain.User, error) {
 	return r.scanUser(r.db.QueryRowContext(ctx, `
-		SELECT uuid, name, email, password_hash, role, created_at, updated_at
+		SELECT uuid, name, email, password_hash, created_at, updated_at
 		FROM users WHERE email = $1
 	`, email))
 }
 
 func (r *UserRepository) GetByUUID(ctx context.Context, userUUID string) (domain.User, error) {
 	return r.scanUser(r.db.QueryRowContext(ctx, `
-		SELECT uuid, name, email, password_hash, role, created_at, updated_at
+		SELECT uuid, name, email, password_hash, created_at, updated_at
 		FROM users WHERE uuid = $1
 	`, userUUID))
 }
 
-func (r *UserRepository) Create(ctx context.Context, name, email, passwordHash string, role domain.Role) (domain.User, error) {
+// Create inserts a user and assigns ONE role by slug (e.g. "user", "cashier").
+func (r *UserRepository) Create(
+	ctx context.Context,
+	name, email, passwordHash, roleSlug string,
+) (domain.User, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return domain.User{}, err
+	}
+	defer tx.Rollback()
+
+	var userID int64
 	var userUUID string
-	err := r.db.QueryRowContext(ctx, `
-		INSERT INTO users (name, email, password_hash, role)
-		VALUES ($1, $2, $3, $4)
-		RETURNING uuid
-	`, name, email, passwordHash, role).Scan(&userUUID)
+	err = tx.QueryRowContext(ctx, `
+		INSERT INTO users (name, email, password_hash)
+		VALUES ($1, $2, $3)
+		RETURNING id, uuid
+	`, name, email, passwordHash).Scan(&userID, &userUUID)
 	if err != nil {
 		if isUniqueViolation(err) {
 			return domain.User{}, domain.ErrConflict
 		}
 		return domain.User{}, err
 	}
+
+	_, err = tx.ExecContext(ctx, `
+		INSERT INTO user_roles (user_id, role_id)
+		SELECT $1, id FROM roles WHERE slug = $2
+	`, userID, roleSlug)
+	if err != nil {
+		return domain.User{}, err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return domain.User{}, err
+	}
+
 	return r.GetByUUID(ctx, userUUID)
 }
 
 func (r *UserRepository) scanUser(row *sql.Row) (domain.User, error) {
 	var u domain.User
-	var role string
-	err := row.Scan(&u.ID, &u.Name, &u.Email, &u.PasswordHash, &role, &u.CreatedAt, &u.UpdatedAt)
+	err := row.Scan(
+		&u.ID, &u.Name, &u.Email, &u.PasswordHash, &u.CreatedAt, &u.UpdatedAt,
+	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.User{}, domain.ErrNotFound
 	}
-	if err != nil {
-		return domain.User{}, err
-	}
-	u.Role = domain.Role(role)
-	return u, nil
-}
-
-func (r *UserRepository) ToPublic(u domain.User) domain.PublicUser {
-	return domain.PublicUser{
-		ID:    u.ID,
-		Name:  u.Name,
-		Email: u.Email,
-		Role:  u.Role,
-	}
+	return u, err
 }

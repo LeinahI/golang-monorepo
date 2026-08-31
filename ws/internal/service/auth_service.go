@@ -19,12 +19,18 @@ var emailPattern = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
 
 type AuthService struct {
 	users *repository.UserRepository
+	perms *repository.PermissionRepository
 	jwt   *auth.JWTService
 	cfg   *config.Config
 }
 
-func NewAuthService(users *repository.UserRepository, jwt *auth.JWTService, cfg *config.Config) *AuthService {
-	return &AuthService{users: users, jwt: jwt, cfg: cfg}
+func NewAuthService(
+	users *repository.UserRepository,
+	perms *repository.PermissionRepository,
+	jwt *auth.JWTService,
+	cfg *config.Config,
+) *AuthService {
+	return &AuthService{users: users, perms: perms, jwt: jwt, cfg: cfg}
 }
 
 func (s *AuthService) Register(ctx context.Context, in domain.RegisterInput) (domain.AuthResponse, error) {
@@ -47,12 +53,13 @@ func (s *AuthService) Register(ctx context.Context, in domain.RegisterInput) (do
 		return domain.AuthResponse{}, err
 	}
 
-	user, err := s.users.Create(ctx, in.Name, in.Email, string(hash), domain.RoleUser)
+	// Public register → ALWAYS "user" role (never cashier / super_admin)
+	user, err := s.users.Create(ctx, in.Name, in.Email, string(hash), "user")
 	if err != nil {
 		return domain.AuthResponse{}, err
 	}
 
-	return s.buildAuthResponse(user)
+	return s.buildAuthResponse(ctx, user)
 }
 
 func (s *AuthService) Login(ctx context.Context, in domain.LoginInput) (domain.AuthResponse, error) {
@@ -70,7 +77,7 @@ func (s *AuthService) Login(ctx context.Context, in domain.LoginInput) (domain.A
 		return domain.AuthResponse{}, fmt.Errorf("%w: invalid credentials", domain.ErrUnauthorized)
 	}
 
-	return s.buildAuthResponse(user)
+	return s.buildAuthResponse(ctx, user)
 }
 
 func (s *AuthService) Me(ctx context.Context, userUUID string) (domain.PublicUser, error) {
@@ -78,14 +85,39 @@ func (s *AuthService) Me(ctx context.Context, userUUID string) (domain.PublicUse
 	if err != nil {
 		return domain.PublicUser{}, err
 	}
-	return s.users.ToPublic(user), nil
+
+	claims, err := s.perms.LoadForUser(ctx, user.ID)
+	if err != nil {
+		return domain.PublicUser{}, err
+	}
+
+	return domain.PublicUser{
+		ID:          user.ID,
+		Name:        user.Name,
+		Email:       user.Email,
+		Roles:       claims.Roles,
+		Permissions: claims.Permissions,
+	}, nil
 }
 
-func (s *AuthService) buildAuthResponse(user domain.User) (domain.AuthResponse, error) {
-	public := s.users.ToPublic(user)
+func (s *AuthService) buildAuthResponse(ctx context.Context, user domain.User) (domain.AuthResponse, error) {
+	claims, err := s.perms.LoadForUser(ctx, user.ID)
+	if err != nil {
+		return domain.AuthResponse{}, err
+	}
+
+	public := domain.PublicUser{
+		ID:          user.ID,
+		Name:        user.Name,
+		Email:       user.Email,
+		Roles:       claims.Roles,
+		Permissions: claims.Permissions,
+	}
+
 	token, err := s.jwt.Sign(public)
 	if err != nil {
 		return domain.AuthResponse{}, err
 	}
+
 	return domain.AuthResponse{User: public, Token: token}, nil
 }

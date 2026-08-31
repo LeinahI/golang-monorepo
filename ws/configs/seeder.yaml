@@ -3,15 +3,20 @@ demo_users:
   - name: Super Admin
     email: super@example.com
     password: password
-    role: super_admin
+    roles: [super_admin]
     api_token: dpDarCeolKaAaHJTL5FYW5BbE4SvfE3OmS16fa3oxx1m
   - name: Cashier
     email: cashier@example.com
     password: password
-    role: cashier
+    roles: [cashier]
     api_token: Q7y5h0LVsQLj5MZeMjrdQvuP6gTRZsFqXkUuYlFzoiT
+  - name: Cashier Two
+    email: cashier_two@example.com
+    password: password
+    roles: [cashier_two]
+    api_token: bo31bReouoKP7susp6pPCySPuYfjwUqqs1YSnqmkkXe
   - name: Test User
     email: test@example.com
     password: G0l@ng2026
-    role: user
+    roles: [user]
     api_token: _bB3Hddr5oY9fn3iRb0XULS0cus3bbVk4

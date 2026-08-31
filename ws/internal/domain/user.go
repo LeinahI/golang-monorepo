@@ -31,10 +31,11 @@ type User struct {
 
 // PublicUser is returned in JSON — never include password_hash.
 type PublicUser struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	Email string `json:"email"`
-	Role  Role   `json:"role"`
+	ID          string       `json:"id"`
+	Name        string       `json:"name"`
+	Email       string       `json:"email"`
+	Roles       []string     `json:"roles"`
+	Permissions []Permission `json:"permissions"`
 }
 
 type RegisterInput struct {

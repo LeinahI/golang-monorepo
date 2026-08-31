@@ -22,25 +22,21 @@ func NewJWTService(secret string, ttlHours int) *JWTService {
 }
 
 type claims struct {
-	Role  domain.Role `json:"role"`
-	Email string      `json:"email"`
+	Email string `json:"email"`
 	jwt.RegisteredClaims
 }
 
 func (s *JWTService) Sign(user domain.PublicUser) (string, error) {
 	now := time.Now()
 	c := claims{
-		Role:  user.Role,
 		Email: user.Email,
 		RegisteredClaims: jwt.RegisteredClaims{
-			Subject:   user.ID,
+			Subject:   user.ID, // user UUID — the only ID we need
 			IssuedAt:  jwt.NewNumericDate(now),
 			ExpiresAt: jwt.NewNumericDate(now.Add(s.ttl)),
 		},
 	}
-
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, c)
-	return token.SignedString(s.secret)
+	return jwt.NewWithClaims(jwt.SigningMethodHS256, c).SignedString(s.secret)
 }
 
 func (s *JWTService) Parse(tokenString string) (domain.AuthClaims, error) {
@@ -62,6 +58,5 @@ func (s *JWTService) Parse(tokenString string) (domain.AuthClaims, error) {
 	return domain.AuthClaims{
 		UserID: c.Subject,
 		Email:  c.Email,
-		Role:   c.Role,
 	}, nil
 }

@@ -35,6 +35,30 @@ func (s *CategoryService) List(ctx context.Context) ([]domain.Category, error) {
 	return categories, nil
 }
 
+func (s *CategoryService) Create(ctx context.Context, in domain.CreateCategoryInput) (domain.Category, error) {
+	if err := s.validateCreate(in); err != nil {
+		return domain.Category{}, err
+	}
+	return s.categories.Create(ctx, in)
+}
+
+func (s *CategoryService) Update(ctx context.Context, id string, in domain.UpdateCategoryInput) (domain.Category, error) {
+	if err := validateUUID(id); err != nil {
+		return domain.Category{}, fmt.Errorf("%w: %v", domain.ErrInvalid, err)
+	}
+	if err := s.validateUpdate(in); err != nil {
+		return domain.Category{}, err
+	}
+	return s.categories.UpdateByUUID(ctx, id, in)
+}
+
+func (s *CategoryService) Delete(ctx context.Context, id string) error {
+	if err := validateUUID(id); err != nil {
+		return fmt.Errorf("%w: %v", domain.ErrInvalid, err)
+	}
+	return s.categories.DeleteByUUID(ctx, id)
+}
+
 func (s *CategoryService) ProductsBySlug(
 	ctx context.Context,
 	slug string,
@@ -59,4 +83,43 @@ func (s *CategoryService) ProductsBySlug(
 		Page:         page,
 		PerPage:      perPage,
 	})
+}
+
+func (s *CategoryService) validateCreate(in domain.CreateCategoryInput) error {
+	in.Name = strings.TrimSpace(in.Name)
+	in.Slug = strings.TrimSpace(strings.ToLower(in.Slug))
+
+	var errs []string
+	if in.Name == "" {
+		errs = append(errs, "name is required")
+	}
+	if in.Slug == "" {
+		errs = append(errs, "slug is required")
+	} else if !slugPattern.MatchString(in.Slug) {
+		errs = append(errs, "slug must be lowercase alphanumeric with hyphens")
+	}
+	if len(errs) > 0 {
+		return fmt.Errorf("%w: %s", domain.ErrInvalid, strings.Join(errs, "; "))
+	}
+	return nil
+}
+
+func (s *CategoryService) validateUpdate(in domain.UpdateCategoryInput) error {
+	var errs []string
+
+	if in.Name != nil && strings.TrimSpace(*in.Name) == "" {
+		errs = append(errs, "name cannot be empty")
+	}
+	if in.Slug != nil {
+		slug := strings.TrimSpace(strings.ToLower(*in.Slug))
+		if slug == "" {
+			errs = append(errs, "slug cannot be empty")
+		} else if !slugPattern.MatchString(slug) {
+			errs = append(errs, "slug must be lowercase alphanumeric with hyphens")
+		}
+	}
+	if len(errs) > 0 {
+		return fmt.Errorf("%w: %s", domain.ErrInvalid, strings.Join(errs, "; "))
+	}
+	return nil
 }

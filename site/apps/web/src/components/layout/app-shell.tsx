@@ -9,7 +9,15 @@ import { useAuthStore } from "@/stores/auth-store"
 export function AppShell() {
   const cartCount = useCartStore((s) => s.totalItems())
   const user = useAuthStore((s) => s.user)
+  const can = useAuthStore((s) => s.can)
   const clearSession = useAuthStore((s) => s.clearSession)
+
+  const hasAdminAccess =
+    can("products", "read") ||
+    can("categories", "read") ||
+    can("user_prestige", "read") ||
+    can("payments", "read")
+
   return (
     <div className="min-h-svh bg-background">
       <header className="border-b">
@@ -21,14 +29,15 @@ export function AppShell() {
           <nav className="flex items-center gap-2">
             {user ? (
               <>
-                <Button
-                  variant="ghost"
-                  render={<Link to="/" />}
-                  nativeButton={false}
-                >
-                  Shop
-                </Button>
-                {/* Step 08: /cart, Step 06: /login, Step 07: /admin */}
+                {hasAdminAccess && (
+                  <Button
+                    variant="ghost"
+                    render={<Link to="/admin" />}
+                    nativeButton={false}
+                  >
+                    Admin
+                  </Button>
+                )}
                 <Button
                   variant="outline"
                   className="gap-2"
@@ -38,9 +47,8 @@ export function AppShell() {
                   <ShoppingCart className="size-4" />
                   {cartCount > 0 && <Badge>{cartCount}</Badge>}
                 </Button>
-                
                 <span className="text-sm text-muted-foreground">
-                  {user.name} ({user.role})
+                  {user.name} ({user.roles.join(", ")})
                 </span>
                 <Button variant="ghost" onClick={() => clearSession()}>
                   Logout

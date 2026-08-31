@@ -7,9 +7,11 @@ type contextKey string
 const userContextKey contextKey = "authUser"
 
 type AuthClaims struct {
-	UserID string
-	Email  string
-	Role   Role
+	UserID       string
+	Email        string
+	Roles        []string // role slugs
+	Permissions  []Permission
+	IsSuperAdmin bool
 }
 
 func ContextWithUser(ctx context.Context, claims AuthClaims) context.Context {
