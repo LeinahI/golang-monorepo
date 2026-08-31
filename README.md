@@ -15,6 +15,7 @@ Work through each file in order. Complete the checklist in one step before openi
 | 2 | [02-docker-and-migrations.md](./cheatsheet//02-docker-and-migrations.md) | Docker Postgres, **goose** migrations, indexes, seeder |
 | 3 | [03-products-crud.md](./cheatsheet//03-products-crud.md) | Domain/repository/service layers, Products CRUD API, JSON envelope |
 | 4 | [04-categories-and-pagination.md](./cheatsheet//04-categories-and-pagination.md) | Categories read API, pagination, logging middleware, CORS |
+| 5 | [05-react-site.md](./cheatsheet//05-react-site.md) | React catalog: Axios, TanStack Query/Virtual, Zustand |
 
 ## Conventions
 

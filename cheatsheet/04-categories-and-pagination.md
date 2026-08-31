@@ -882,4 +882,4 @@ When all checklist items pass, you are ready for **Step 05**:
 - Fetch categories and paginated products from the API
 - Simple product listing page wired to `/api/v1/categories` and `/api/v1/products`
 
-Continue with `05-react-site.md` when Step 04 is complete.
+Continue with [05-react-site.md](./05-react-site.md).
