@@ -16,6 +16,7 @@
 | History table | `goose_db_version` — tracks every applied migration + timestamp |
 | Idiomatic Go | Run migrations from `cmd/migrate` using the same `go.mod` |
 | SQL format | One `.sql` file with `-- +goose Up` / `-- +goose Down` sections |
+| File naming | `YYYYMMDD_HHMMSS_<name>.sql` on disk (custom `fs.go` adapter) |
 | Commands | `up`, `down`, `fresh`, `rollback`, `status`, `create` — similar to Laravel Artisan |
 
 ---
@@ -26,7 +27,10 @@
 ws/
 ├── cmd/
 │   ├── api/main.go              # updated: opens DB pool
-│   ├── migrate/main.go          # new: goose CLI in Go (up/down/status/create)
+│   ├── migrate/
+│   │   ├── main.go              # goose Provider CLI (up/down/fresh/status)
+│   │   ├── fs.go                # maps YYYYMMDD_HHMMSS filenames → goose versions
+│   │   └── create.go            # stubs new YYYYMMDD_HHMMSS_<name>.sql files
 │   ├── keygen/main.go           # new: generate APP_KEY (like artisan key:generate)
 │   └── seed/main.go             # thin runner (like php artisan db:seed)
 ├── internal/
@@ -36,7 +40,8 @@ ws/
 │   ├── database/
 │   │   ├── postgres.go          # new: sql.Open + ping helper
 │   │   ├── migrations/
-│   │   │   └── 000001_init_schema.sql
+│   │   │   ├── 000001_init_schema.sql
+│   │   │   └── 20260830_175534_add_orders_table.sql   # YYYYMMDD_HHMMSS_<name>.sql
 │   │   └── seeders/
 │   │       ├── sql/
 │   │       │   ├── product_categories.sql
@@ -62,7 +67,7 @@ ws/
 - [ ] 1. Install Go dependencies (goose, pgx, bcrypt)
 - [ ] 2. Create Docker Compose + Dockerfile
 - [ ] 3. Write goose SQL migration (with indexes)
-- [ ] 4. Add `cmd/migrate/main.go`
+- [ ] 4. Add `cmd/migrate/` (`main.go`, `fs.go`, `create.go`)
 - [ ] 5. Add `internal/database/postgres.go`
 - [ ] 6. Update health check to ping DB
 - [ ] 7. Update `cmd/api/main.go` to connect DB
@@ -248,6 +253,17 @@ DROP TABLE IF EXISTS users;
 - Up section must come **before** Down
 - End each SQL statement with `;`
 
+**File naming (this project):**
+
+| File | Pattern | Example |
+|------|---------|---------|
+| Bootstrap | `000001_<name>.sql` | `000001_init_schema.sql` |
+| All others | `YYYYMMDD_HHMMSS_<name>.sql` | `20260830_175534_add_orders_table.sql` |
+
+Create new migrations with `make migrate-create name=add_orders_table` — the runner stamps the current UTC date/time automatically.
+
+> **Why two formats on disk vs status?** Goose expects the version prefix before the first `_` to be one integer (`20260830175534`). Our `fs.go` wrapper stores files as `YYYYMMDD_HHMMSS_<name>.sql` on disk but exposes the concatenated form to goose internally. `make migrate-status` therefore shows the goose version name (no underscore between date and time).
+
 **Indexes explained:**
 
 | Index | Column(s) | Why |
@@ -265,11 +281,11 @@ After `migrate-up`, goose creates a **`goose_db_version`** table automatically �
 
 ---
 
-## 4. Migration runner — `cmd/migrate/main.go`
+## 4. Migration runner — `cmd/migrate/`
 
-This is the idiomatic Go way: migrations run from your module, pinned in `go.mod`.
+This is the idiomatic Go way: migrations run from your module, pinned in `go.mod`. The runner uses goose's **Provider API** with a custom filesystem (`fs.go`) so migration files on disk follow `YYYYMMDD_HHMMSS_<name>.sql` while goose still gets valid integer version numbers.
 
-Create `ws/cmd/migrate/main.go`:
+### `ws/cmd/migrate/main.go`
 
 ```go
 package main
@@ -281,9 +297,10 @@ import (
 	"log"
 	"os"
 	"strconv"
+	"time"
 
-	"github.com/pressly/goose/v3"
 	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/pressly/goose/v3"
 )
 
 const migrationsDir = "internal/database/migrations"
@@ -300,10 +317,9 @@ func main() {
 		if len(os.Args) < 3 {
 			log.Fatal("usage: go run ./cmd/migrate create <name>")
 		}
-		if err := goose.Create(nil, migrationsDir, os.Args[2], "sql"); err != nil {
+		if err := createMigration(migrationsDir, os.Args[2]); err != nil {
 			log.Fatalf("create migration: %v", err)
 		}
-		log.Printf("created migration in %s/", migrationsDir)
 		return
 	}
 
@@ -314,23 +330,39 @@ func main() {
 	defer db.Close()
 
 	ctx := context.Background()
+	provider, err := newProvider(db)
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	switch command {
-	case "up", "down", "status", "version":
-		if err := goose.RunContext(ctx, command, db, migrationsDir, os.Args[2:]...); err != nil {
-			log.Fatalf("migrate %s: %v", command, err)
+	case "up":
+		if _, err := provider.Up(ctx); err != nil {
+			log.Fatalf("migrate up: %v", err)
 		}
+	case "down":
+		if _, err := provider.Down(ctx); err != nil {
+			log.Fatalf("migrate down: %v", err)
+		}
+	case "status":
+		if err := printStatus(ctx, provider); err != nil {
+			log.Fatalf("migrate status: %v", err)
+		}
+	case "version":
+		version, err := provider.GetDBVersion(ctx)
+		if err != nil {
+			log.Fatalf("migrate version: %v", err)
+		}
+		fmt.Println(version)
 	case "fresh":
-		// Like php artisan migrate:fresh — reset all, then re-run up
-		if err := goose.ResetContext(ctx, db, migrationsDir); err != nil {
+		if _, err := provider.DownTo(ctx, 0); err != nil {
 			log.Fatalf("migrate fresh (reset): %v", err)
 		}
-		if err := goose.UpContext(ctx, db, migrationsDir); err != nil {
+		if _, err := provider.Up(ctx); err != nil {
 			log.Fatalf("migrate fresh (up): %v", err)
 		}
 		log.Println("migrate fresh completed")
 	case "rollback":
-		// Like php artisan migrate:rollback --step=N
 		steps := 1
 		if len(os.Args) >= 3 {
 			var parseErr error
@@ -340,7 +372,7 @@ func main() {
 			}
 		}
 		for i := 0; i < steps; i++ {
-			if err := goose.DownContext(ctx, db, migrationsDir); err != nil {
+			if _, err := provider.Down(ctx); err != nil {
 				log.Fatalf("migrate rollback step %d/%d: %v", i+1, steps, err)
 			}
 		}
@@ -348,6 +380,32 @@ func main() {
 	default:
 		usage()
 	}
+}
+
+func newProvider(db *sql.DB) (*goose.Provider, error) {
+	return goose.NewProvider(
+		goose.DialectPostgres,
+		db,
+		migrationDirFS{dir: migrationsDir},
+	)
+}
+
+func printStatus(ctx context.Context, provider *goose.Provider) error {
+	statuses, err := provider.Status(ctx)
+	if err != nil {
+		return err
+	}
+	log.Println("    Applied At                  Migration")
+	log.Println("    =======================================")
+	for _, status := range statuses {
+		appliedAt := "Pending"
+		if status.State == goose.StateApplied && !status.AppliedAt.IsZero() {
+			appliedAt = status.AppliedAt.Local().Format(time.ANSIC)
+		}
+		name := status.Source.Path
+		log.Printf("    %-24s -- %s", appliedAt, name)
+	}
+	return nil
 }
 
 func openDB() (*sql.DB, error) {
@@ -359,11 +417,6 @@ func openDB() (*sql.DB, error) {
 	db, err := sql.Open("pgx", databaseURL)
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
-	}
-
-	if err := goose.SetDialect("postgres"); err != nil {
-		_ = db.Close()
-		return nil, fmt.Errorf("set dialect: %w", err)
 	}
 
 	return db, nil
@@ -379,12 +432,200 @@ usage:
   go run ./cmd/migrate rollback [steps]   roll back N migrations (default: 1)
   go run ./cmd/migrate status             show migration status
   go run ./cmd/migrate version            print current DB version
-  go run ./cmd/migrate create <name>      stub a new .sql migration file`)
+  go run ./cmd/migrate create <name>      stub YYYYMMDD_HHMMSS_<name>.sql migration file`)
 	os.Exit(1)
 }
 ```
 
+### `ws/cmd/migrate/fs.go`
+
+Maps on-disk `YYYYMMDD_HHMMSS_<name>.sql` files to goose's required `YYYYMMDDHHMMSS_<name>.sql` version prefix (goose parses only the digits before the **first** `_` as the version integer).
+
+```go
+package main
+
+import (
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+// migrationDirFS exposes migration files to goose using YYYYMMDDHHMMSS_name.sql names
+// while files on disk use YYYYMMDD_HHMMSS_name.sql.
+type migrationDirFS struct {
+	dir string
+}
+
+func (f migrationDirFS) Open(name string) (fs.File, error) {
+	if strings.Contains(name, "..") {
+		return nil, fmt.Errorf("invalid migration path: %s", name)
+	}
+	actual, err := f.resolveActual(name)
+	if err != nil {
+		return nil, err
+	}
+	return os.Open(filepath.Join(f.dir, actual))
+}
+
+func (f migrationDirFS) ReadDir(name string) ([]fs.DirEntry, error) {
+	if name != "." {
+		return nil, fs.ErrNotExist
+	}
+	entries, err := os.ReadDir(f.dir)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]fs.DirEntry, 0, len(entries))
+	for _, entry := range entries {
+		if entry.IsDir() || !isMigrationFile(entry.Name()) {
+			continue
+		}
+		out = append(out, gooseDirEntry{DirEntry: entry, name: gooseFilename(entry.Name())})
+	}
+	return out, nil
+}
+
+func (f migrationDirFS) Glob(pattern string) ([]string, error) {
+	entries, err := f.ReadDir(".")
+	if err != nil {
+		return nil, err
+	}
+	var matches []string
+	for _, entry := range entries {
+		ok, err := filepath.Match(pattern, entry.Name())
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			matches = append(matches, entry.Name())
+		}
+	}
+	return matches, nil
+}
+
+func (f migrationDirFS) resolveActual(gooseName string) (string, error) {
+	entries, err := os.ReadDir(f.dir)
+	if err != nil {
+		return "", err
+	}
+	for _, entry := range entries {
+		if entry.IsDir() || !isMigrationFile(entry.Name()) {
+			continue
+		}
+		if gooseFilename(entry.Name()) == gooseName || entry.Name() == gooseName {
+			return entry.Name(), nil
+		}
+	}
+	return "", fs.ErrNotExist
+}
+
+type gooseDirEntry struct {
+	fs.DirEntry
+	name string
+}
+
+func (e gooseDirEntry) Name() string { return e.name }
+
+func isMigrationFile(name string) bool {
+	ext := filepath.Ext(name)
+	return ext == ".sql" || (ext == ".go" && !strings.HasSuffix(name, "_test.go"))
+}
+
+// gooseFilename maps on-disk YYYYMMDD_HHMMSS_desc.ext to goose version prefix YYYYMMDDHHMMSS_desc.ext.
+func gooseFilename(actual string) string {
+	ext := filepath.Ext(actual)
+	base := strings.TrimSuffix(actual, ext)
+	parts := strings.Split(base, "_")
+	if len(parts) >= 3 && len(parts[0]) == 8 && len(parts[1]) == 6 && isDigits(parts[0]) && isDigits(parts[1]) {
+		return parts[0] + parts[1] + "_" + strings.Join(parts[2:], "_") + ext
+	}
+	return actual
+}
+
+func isDigits(s string) bool {
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return len(s) > 0
+}
+```
+
+### `ws/cmd/migrate/create.go`
+
+Stubs new migration files using the `YYYYMMDD_HHMMSS_<name>.sql` convention (instead of goose's default `YYYYMMDDHHMMSS_<name>.sql`).
+
+```go
+package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+	"unicode"
+)
+
+const migrationTemplate = `-- +goose Up
+SELECT 'up SQL query';
+
+-- +goose Down
+SELECT 'down SQL query';
+`
+
+func createMigration(dir, name string) error {
+	now := time.Now().UTC()
+	date := now.Format("20060102")
+	clock := now.Format("150405")
+	filename := fmt.Sprintf("%s_%s_%s.sql", date, clock, snakeCase(name))
+	path := filepath.Join(dir, filename)
+	if _, err := os.Stat(path); err == nil {
+		return fmt.Errorf("migration already exists: %s", path)
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	if err := os.WriteFile(path, []byte(migrationTemplate), 0o644); err != nil {
+		return fmt.Errorf("write migration: %w", err)
+	}
+	logCreated(path)
+	return nil
+}
+
+func logCreated(path string) {
+	fmt.Printf("Created new file: %s\n", path)
+}
+
+func snakeCase(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return "migration"
+	}
+	var b strings.Builder
+	for i, r := range s {
+		if unicode.IsUpper(r) {
+			if i > 0 {
+				b.WriteByte('_')
+			}
+			b.WriteRune(unicode.ToLower(r))
+			continue
+		}
+		if r == '-' || r == ' ' {
+			b.WriteByte('_')
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+```
+
 > Migrations only need **`DATABASE_URL`** — not `APP_KEY`. That keeps `make migrate-up` working before you generate keys.
+
+> **Down migrations:** When a later migration adds foreign keys to an earlier table, its `-- +goose Down` section must drop those dependents first. Example: if `user_prestige` references `orders`, the `orders` down migration should `DROP TABLE IF EXISTS user_prestige` before dropping `orders` (or use `CASCADE`).
 
 **Laravel equivalent:**
 
@@ -989,10 +1230,14 @@ make migrate-status
 Expected `migrate-status` output (similar to):
 
 ```
-Applied At                  Migration
-=======================================
-...                         000001_init_schema.sql
+    Applied At                  Migration
+    =======================================
+    Mon Aug 31 19:30:12 2026 -- 000001_init_schema.sql
+    Mon Aug 31 19:30:13 2026 -- 20260830175534_add_orders_table.sql
+    Pending                  -- 20260830181256_add_user_encrypted_api_token.sql
 ```
+
+On disk the orders file is `20260830_175534_add_orders_table.sql`; status shows goose's internal version name (`20260830175534_…`).
 
 Verify goose history table:
 
@@ -1036,10 +1281,12 @@ make migrate-rollback step=3
 
 ```bash
 make migrate-create name=add_orders_table
-# goose stubs: internal/database/migrations/20260301120000_add_orders_table.sql
+# creates: internal/database/migrations/20260831_193045_add_orders_table.sql
 # edit the file, then:
 make migrate-up
 ```
+
+> **Do not rename migration files after they have been applied.** Goose tracks versions by integer ID in `goose_db_version`. Renaming a file changes its version and breaks rollbacks / `migrate-fresh`. If you must rename, keep the same `YYYYMMDD` + `HHMMSS` timestamp so the goose version integer stays identical.
 
 ---
 
@@ -1371,7 +1618,7 @@ Status code should be `503` when DB is down.
 | Problem | Fix |
 |---------|-----|
 | `invalid BCRYPT_ROUNDS` | Must be integer 4–31; default is `12` |
-| `migrate fresh` fails | Ensure every migration has a valid `-- +goose Down` section |
+| `migrate fresh` fails | Ensure every migration has a valid `-- +goose Down` section; drop dependent tables before parent tables (e.g. `user_prestige` before `orders`); do not rename applied migration files |
 | `APP_KEY is required` | Run `make key-generate` and paste into `.env` |
 | `seed failed` after key rotation | Ensure old key is in `APP_PREVIOUS_KEYS` (comma-separated) |
 | `decryption failed` | Token was encrypted with a key not in `APP_KEY` or `APP_PREVIOUS_KEYS` |
@@ -1381,7 +1628,7 @@ Status code should be `503` when DB is down.
 | Old `000001_init_schema.up.sql` files | Remove them — goose uses one `.sql` file, not `.up.sql` / `.down.sql` pairs |
 | `ON CONFLICT (email)` fails | Migration must create `UNIQUE INDEX idx_users_email` — re-run `migrate-up` |
 | Import path errors | All imports must start with `golang-monorepo/...` matching your `go.mod` |
-| goose deps disappear from `go.mod` | Run `go mod tidy` **after** `cmd/migrate/main.go` exists and imports goose |
+| goose deps disappear from `go.mod` | Run `go mod tidy` **after** `cmd/migrate/` exists and imports goose |
 
 ### Optional: auto-load `.env` in dev
 
@@ -1409,7 +1656,9 @@ func Load() (*Config, error) {
 | `deployments/docker-compose.yml` | Create — section 2 |
 | `deployments/Dockerfile` | Create — section 2 |
 | `internal/database/migrations/000001_init_schema.sql` | Create — section 3 (replace old root `migrations/` if any) |
-| `cmd/migrate/main.go` | Create — section 4 (`migrationsDir = "internal/database/migrations"`) |
+| `cmd/migrate/main.go` | Create — section 4 |
+| `cmd/migrate/fs.go` | Create — section 4 |
+| `cmd/migrate/create.go` | Create — section 4 |
 | `internal/database/postgres.go` | Create — section 5 |
 | `internal/handler/health_handler.go` | Replace — section 6 |
 | `internal/handler/routes.go` | Replace — section 6 |

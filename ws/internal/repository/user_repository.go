@@ -80,3 +80,18 @@ func (r *UserRepository) scanUser(row *sql.Row) (domain.User, error) {
 	}
 	return u, err
 }
+
+func (r *UserRepository) GetInternalIDByUUID(ctx context.Context, userUUID string) (int64, error) {
+	var id int64
+	err := r.db.QueryRowContext(ctx, `SELECT id FROM users WHERE uuid = $1`, userUUID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, domain.ErrNotFound
+	}
+	return id, err
+}
+
+func (r *UserRepository) CountAll(ctx context.Context) (int, error) {
+	var count int
+	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM users`).Scan(&count)
+	return count, err
+}

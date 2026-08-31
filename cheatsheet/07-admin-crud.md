@@ -3143,4 +3143,4 @@ When permission-gated admin CRUD works for `cashier` (products + categories) and
 
 Prestige pass UI for `cashier_two` / super_admin continues in **Step 09**.
 
-Continue with `08-checkout-qr.md` when Step 07 is complete.
+Continue with [08-checkout-qr.md](./08-checkout-qr.md) when Step 07 is complete.

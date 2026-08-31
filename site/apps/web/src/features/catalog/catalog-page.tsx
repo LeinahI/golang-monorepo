@@ -7,8 +7,12 @@ import { ProductGrid } from "@/features/catalog/product-grid"
 import { useCategories } from "@/hooks/use-categories"
 import { useProducts } from "@/hooks/use-products"
 import { useCartStore } from "@/stores/cart-store"
+import { useAuthStore } from "@/stores/auth-store"
 
 export function CatalogPage() {
+  const user = useAuthStore((s) => s.user)
+  const cartCount = useCartStore((s) => s.totalItems())
+
   const [categorySlug, setCategorySlug] = useState<string>("")
   const [page, setPage] = useState(1)
 
@@ -20,8 +24,6 @@ export function CatalogPage() {
     category_slug: categorySlug || undefined,
   })
 
-  const cartCount = useCartStore((s) => s.totalItems())
-
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -31,7 +33,7 @@ export function CatalogPage() {
             Browse products from the Go API
           </p>
         </div>
-        <Badge variant="outline">Cart: {cartCount} item(s)</Badge>
+        {user && <Badge variant="outline">Cart: {cartCount} item(s)</Badge>}
       </div>
 
       <Tabs

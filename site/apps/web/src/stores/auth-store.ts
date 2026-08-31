@@ -9,6 +9,7 @@ type AuthState = {
   setSession: (user: PublicUser, token: string) => void
   clearSession: () => void
   can: (resource: AdminResource, action: PermissionAction) => boolean
+  hasAdminAccess: () => boolean
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -23,10 +24,19 @@ export const useAuthStore = create<AuthState>()(
         if (!user) return false
         if (user.roles.includes("super_admin")) return true
         return user.permissions.some(
-          (p) => p.resource === resource && p.action === action,
+          (p) => p.resource === resource && p.action === action
+        )
+      },
+      hasAdminAccess: () => {
+        const { can } = get()
+        return (
+          can("products", "read") ||
+          can("categories", "read") ||
+          can("user_prestige", "read") ||
+          can("payments", "read")
         )
       },
     }),
-    { name: "auth-storage" },
-  ),
+    { name: "auth-storage" }
+  )
 )

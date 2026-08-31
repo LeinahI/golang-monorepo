@@ -81,6 +81,7 @@ export type PublicUser = {
   email: string
   roles: string[]
   permissions: Permission[]
+  prestige: PrestigeStatus
 }
 
 export type AuthResponse = {
@@ -106,3 +107,48 @@ export type AdminResource =
   | "payments"
 
 export type PermissionAction = "create" | "read" | "update" | "delete"
+
+export type PrestigeStatus = {
+  active: boolean
+  expires_at?: string | null
+}
+
+export type CreateOrderItemInput = {
+  product_id: string
+  quantity: number
+}
+
+export type CreateOrderInput = {
+  items: CreateOrderItemInput[]
+}
+
+export type CreateOrderResponse = {
+  order_number: string
+  qr_payload: string
+  status: "pending" | "paid" | "cancelled"
+  subtotal: string
+  discount_amount: string
+  total: string
+  prestige_applied: boolean
+}
+
+export type DashboardStats = {
+  total_sales: string
+  total_orders: number
+  pending_orders: number
+  total_products: number
+  total_users: number
+  active_prestige: number
+}
+
+export type Order = {
+  id: string
+  order_number: string
+  status: "pending" | "paid" | "cancelled"
+  subtotal: string
+  discount_amount: string
+  total: string
+  qr_payload: string
+  had_prestige_at_checkout: boolean
+  created_at: string
+}

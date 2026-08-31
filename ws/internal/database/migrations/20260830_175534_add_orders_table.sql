@@ -26,5 +26,6 @@ CREATE INDEX idx_order_items_order_id ON order_items (order_id);
 CREATE INDEX idx_order_items_product_id ON order_items (product_id);
 
 -- +goose Down
+DROP TABLE IF EXISTS user_prestige;
 DROP TABLE IF EXISTS order_items;
-DROP TABLE IF EXISTS orders;
+DROP TABLE IF EXISTS orders CASCADE;

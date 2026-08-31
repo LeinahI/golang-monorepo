@@ -1,3 +1,4 @@
+import { useNavigate } from "react-router-dom"
 import { Heart, ShoppingCart } from "lucide-react"
 
 import { Badge } from "@workspace/ui/components/badge"
@@ -10,6 +11,7 @@ import {
   CardTitle,
 } from "@workspace/ui/components/card"
 import type { Product } from "@/types/api"
+import { useAuthStore } from "@/stores/auth-store"
 import { useCartStore } from "@/stores/cart-store"
 import { useWishlistStore } from "@/stores/wishlist-store"
 
@@ -18,9 +20,18 @@ type Props = {
 }
 
 export function ProductCard({ product }: Props) {
+  const navigate = useNavigate()
+  const user = useAuthStore((s) => s.user)
   const addItem = useCartStore((s) => s.addItem)
   const { toggle, has } = useWishlistStore()
   const saved = has(product.id)
+
+  function handleAddToCart() {
+    addItem(product, 1)
+    if (!user) {
+      navigate("/login", { state: { from: "/" } })
+    }
+  }
 
   return (
     <Card className="flex h-full flex-col">
@@ -51,7 +62,7 @@ export function ProductCard({ product }: Props) {
         </p>
       </CardContent>
       <CardFooter>
-        <Button className="w-full" onClick={() => addItem(product, 1)}>
+        <Button className="w-full" onClick={handleAddToCart}>
           <ShoppingCart />
           Add to cart
         </Button>

@@ -1,4 +1,4 @@
-import { Link, Outlet } from "react-router-dom"
+import { Link, Outlet, useNavigate } from "react-router-dom"
 import { ShoppingCart, Store } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
@@ -17,6 +17,13 @@ export function AppShell() {
     can("categories", "read") ||
     can("user_prestige", "read") ||
     can("payments", "read")
+
+  const navigate = useNavigate()
+
+  function handleLogout() {
+    clearSession()
+    navigate("/login", { replace: true })
+  }
 
   return (
     <div className="min-h-svh bg-background">
@@ -50,7 +57,7 @@ export function AppShell() {
                 <span className="text-sm text-muted-foreground">
                   {user.name} ({user.roles.join(", ")})
                 </span>
-                <Button variant="ghost" onClick={() => clearSession()}>
+                <Button variant="ghost" onClick={handleLogout}>
                   Logout
                 </Button>
               </>

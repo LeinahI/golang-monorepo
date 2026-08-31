@@ -229,3 +229,18 @@ func isUniqueViolation(err error) bool {
 	// pgx/stdlib wraps postgres errors; string match is enough for this step
 	return err != nil && strings.Contains(err.Error(), "duplicate key")
 }
+
+func (r *ProductRepository) GetInternalIDByUUID(ctx context.Context, productUUID string) (int64, error) {
+	var id int64
+	err := r.db.QueryRowContext(ctx, `SELECT id FROM products WHERE uuid = $1`, productUUID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, domain.ErrNotFound
+	}
+	return id, err
+}
+
+func (r *ProductRepository) CountAll(ctx context.Context) (int, error) {
+	var count int
+	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM products`).Scan(&count)
+	return count, err
+}

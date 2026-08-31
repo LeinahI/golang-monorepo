@@ -9,6 +9,7 @@ const navItems: {
   label: string
   resource: AdminResource
 }[] = [
+  { to: "/admin/dashboard", label: "Dashboard", resource: "products" },
   { to: "/admin/products", label: "Products", resource: "products" },
   { to: "/admin/categories", label: "Categories", resource: "categories" },
   { to: "/admin/prestige", label: "User Prestige", resource: "user_prestige" },

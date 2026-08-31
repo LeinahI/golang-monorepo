@@ -24,8 +24,9 @@ func NewRouter(cfg *config.Config, db *sql.DB) http.Handler {
 	categoryRepo := repository.NewCategoryRepository(db)
 	productRepo := repository.NewProductRepository(db)
 	permRepo := repository.NewPermissionRepository(db)
+	prestigeRepo := repository.NewPrestigeRepository(db)
 
-	authSvc := service.NewAuthService(userRepo, permRepo, jwtSvc, cfg)
+	authSvc := service.NewAuthService(userRepo, prestigeRepo, permRepo, jwtSvc, cfg)
 	productSvc := service.NewProductService(productRepo)
 	categorySvc := service.NewCategoryService(categoryRepo, productRepo)
 
@@ -38,6 +39,19 @@ func NewRouter(cfg *config.Config, db *sql.DB) http.Handler {
 	perm := func(resource domain.Resource, action domain.Action) func(http.Handler) http.Handler {
 		return middleware.RequirePermission(resource, action)
 	}
+
+	prestigeRepo = repository.NewPrestigeRepository(db)
+
+	// Auth — prestige on register / login / me
+	authSvc = service.NewAuthService(userRepo, prestigeRepo, permRepo, jwtSvc, cfg)
+
+	orderRepo := repository.NewOrderRepository(db)
+
+	orderSvc := service.NewOrderService(orderRepo, productRepo, userRepo, prestigeRepo)
+	dashboardSvc := service.NewDashboardService(orderRepo, productRepo, userRepo, prestigeRepo)
+
+	orders := NewOrderHandler(orderSvc)
+	dashboard := NewDashboardHandler(dashboardSvc)
 
 	// Auth
 	mux.HandleFunc("POST /api/v1/auth/register", authHandler.Register)
@@ -64,6 +78,21 @@ func NewRouter(cfg *config.Config, db *sql.DB) http.Handler {
 	mux.Handle("DELETE /api/v1/categories/{id}",
 		Chain(http.HandlerFunc(categories.Delete), authenticate, perm(domain.ResourceCategories, domain.ActionDelete)))
 
+	// Orders — authenticated shoppers
+	mux.Handle("POST /api/v1/orders",
+		Chain(http.HandlerFunc(orders.Create), authenticate))
+	mux.Handle("GET /api/v1/orders/{order_number}",
+		Chain(http.HandlerFunc(orders.Get), authenticate))
+
+	// Payment confirm — cashier_two / super_admin (Step 09 UI)
+	mux.Handle("PATCH /api/v1/orders/{order_number}/pay",
+		Chain(http.HandlerFunc(orders.ConfirmPayment), authenticate,
+			perm(domain.ResourcePayments, domain.ActionUpdate)))
+
+	// Admin dashboard stats
+	mux.Handle("GET /api/v1/admin/dashboard",
+		Chain(http.HandlerFunc(dashboard.Stats), authenticate,
+			perm(domain.ResourceProducts, domain.ActionRead)))
 	var h http.Handler = mux
 	h = middleware.Logging(h)
 	h = middleware.CORS(cfg, h)

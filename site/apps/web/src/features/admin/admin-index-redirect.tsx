@@ -6,7 +6,7 @@ export function AdminIndexRedirect() {
   const { can } = usePermissions()
 
   if (can("products", "read")) {
-    return <Navigate to="/admin/products" replace />
+    return <Navigate to="/admin/dashboard" replace />
   }
   if (can("categories", "read")) {
     return <Navigate to="/admin/categories" replace />

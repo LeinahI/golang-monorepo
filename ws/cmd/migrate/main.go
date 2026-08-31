@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"strconv"
+	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
@@ -26,10 +27,9 @@ func main() {
 		if len(os.Args) < 3 {
 			log.Fatal("usage: go run ./cmd/migrate create <name>")
 		}
-		if err := goose.Create(nil, migrationsDir, os.Args[2], "sql"); err != nil {
+		if err := createMigration(migrationsDir, os.Args[2]); err != nil {
 			log.Fatalf("create migration: %v", err)
 		}
-		log.Printf("created migration in %s/", migrationsDir)
 		return
 	}
 
@@ -40,23 +40,39 @@ func main() {
 	defer db.Close()
 
 	ctx := context.Background()
+	provider, err := newProvider(db)
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	switch command {
-	case "up", "down", "status", "version":
-		if err := goose.RunContext(ctx, command, db, migrationsDir, os.Args[2:]...); err != nil {
-			log.Fatalf("migrate %s: %v", command, err)
+	case "up":
+		if _, err := provider.Up(ctx); err != nil {
+			log.Fatalf("migrate up: %v", err)
 		}
+	case "down":
+		if _, err := provider.Down(ctx); err != nil {
+			log.Fatalf("migrate down: %v", err)
+		}
+	case "status":
+		if err := printStatus(ctx, provider); err != nil {
+			log.Fatalf("migrate status: %v", err)
+		}
+	case "version":
+		version, err := provider.GetDBVersion(ctx)
+		if err != nil {
+			log.Fatalf("migrate version: %v", err)
+		}
+		fmt.Println(version)
 	case "fresh":
-		// Like php artisan migrate:fresh — reset all, then re-run up
-		if err := goose.ResetContext(ctx, db, migrationsDir); err != nil {
+		if _, err := provider.DownTo(ctx, 0); err != nil {
 			log.Fatalf("migrate fresh (reset): %v", err)
 		}
-		if err := goose.UpContext(ctx, db, migrationsDir); err != nil {
+		if _, err := provider.Up(ctx); err != nil {
 			log.Fatalf("migrate fresh (up): %v", err)
 		}
 		log.Println("migrate fresh completed")
 	case "rollback":
-		// Like php artisan migrate:rollback --step=N
 		steps := 1
 		if len(os.Args) >= 3 {
 			var parseErr error
@@ -66,7 +82,7 @@ func main() {
 			}
 		}
 		for i := 0; i < steps; i++ {
-			if err := goose.DownContext(ctx, db, migrationsDir); err != nil {
+			if _, err := provider.Down(ctx); err != nil {
 				log.Fatalf("migrate rollback step %d/%d: %v", i+1, steps, err)
 			}
 		}
@@ -74,6 +90,32 @@ func main() {
 	default:
 		usage()
 	}
+}
+
+func newProvider(db *sql.DB) (*goose.Provider, error) {
+	return goose.NewProvider(
+		goose.DialectPostgres,
+		db,
+		migrationDirFS{dir: migrationsDir},
+	)
+}
+
+func printStatus(ctx context.Context, provider *goose.Provider) error {
+	statuses, err := provider.Status(ctx)
+	if err != nil {
+		return err
+	}
+	log.Println("    Applied At                  Migration")
+	log.Println("    =======================================")
+	for _, status := range statuses {
+		appliedAt := "Pending"
+		if status.State == goose.StateApplied && !status.AppliedAt.IsZero() {
+			appliedAt = status.AppliedAt.Local().Format(time.ANSIC)
+		}
+		name := status.Source.Path
+		log.Printf("    %-24s -- %s", appliedAt, name)
+	}
+	return nil
 }
 
 func openDB() (*sql.DB, error) {
@@ -85,11 +127,6 @@ func openDB() (*sql.DB, error) {
 	db, err := sql.Open("pgx", databaseURL)
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
-	}
-
-	if err := goose.SetDialect("postgres"); err != nil {
-		_ = db.Close()
-		return nil, fmt.Errorf("set dialect: %w", err)
 	}
 
 	return db, nil
@@ -105,6 +142,6 @@ usage:
   go run ./cmd/migrate rollback [steps]   roll back N migrations (default: 1)
   go run ./cmd/migrate status             show migration status
   go run ./cmd/migrate version            print current DB version
-  go run ./cmd/migrate create <name>      stub a new .sql migration file`)
+  go run ./cmd/migrate create <name>      stub YYYYMMDD_HHMMSS_<name>.sql migration file`)
 	os.Exit(1)
 }

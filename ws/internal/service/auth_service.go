@@ -18,19 +18,21 @@ import (
 var emailPattern = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
 
 type AuthService struct {
-	users *repository.UserRepository
-	perms *repository.PermissionRepository
-	jwt   *auth.JWTService
-	cfg   *config.Config
+	users    *repository.UserRepository
+	prestige *repository.PrestigeRepository
+	perms    *repository.PermissionRepository
+	jwt      *auth.JWTService
+	cfg      *config.Config
 }
 
 func NewAuthService(
 	users *repository.UserRepository,
+	prestige *repository.PrestigeRepository,
 	perms *repository.PermissionRepository,
 	jwt *auth.JWTService,
 	cfg *config.Config,
 ) *AuthService {
-	return &AuthService{users: users, perms: perms, jwt: jwt, cfg: cfg}
+	return &AuthService{users: users, prestige: prestige, perms: perms, jwt: jwt, cfg: cfg}
 }
 
 func (s *AuthService) Register(ctx context.Context, in domain.RegisterInput) (domain.AuthResponse, error) {
@@ -91,17 +93,28 @@ func (s *AuthService) Me(ctx context.Context, userUUID string) (domain.PublicUse
 		return domain.PublicUser{}, err
 	}
 
+	prestige, err := s.loadPrestigeStatus(ctx, user.ID)
+	if err != nil {
+		return domain.PublicUser{}, err
+	}
+
 	return domain.PublicUser{
 		ID:          user.ID,
 		Name:        user.Name,
 		Email:       user.Email,
 		Roles:       claims.Roles,
 		Permissions: claims.Permissions,
+		Prestige:    prestige,
 	}, nil
 }
 
 func (s *AuthService) buildAuthResponse(ctx context.Context, user domain.User) (domain.AuthResponse, error) {
 	claims, err := s.perms.LoadForUser(ctx, user.ID)
+	if err != nil {
+		return domain.AuthResponse{}, err
+	}
+
+	prestige, err := s.loadPrestigeStatus(ctx, user.ID)
 	if err != nil {
 		return domain.AuthResponse{}, err
 	}
@@ -112,6 +125,7 @@ func (s *AuthService) buildAuthResponse(ctx context.Context, user domain.User) (
 		Email:       user.Email,
 		Roles:       claims.Roles,
 		Permissions: claims.Permissions,
+		Prestige:    prestige,
 	}
 
 	token, err := s.jwt.Sign(public)
@@ -120,4 +134,16 @@ func (s *AuthService) buildAuthResponse(ctx context.Context, user domain.User) (
 	}
 
 	return domain.AuthResponse{User: public, Token: token}, nil
+}
+
+func (s *AuthService) loadPrestigeStatus(ctx context.Context, userUUID string) (domain.PrestigeStatus, error) {
+	userID, err := s.users.GetInternalIDByUUID(ctx, userUUID)
+	if err != nil {
+		return domain.PrestigeStatus{}, err
+	}
+	active, expiresAt, err := s.prestige.HasActivePrestige(ctx, userID)
+	if err != nil {
+		return domain.PrestigeStatus{}, err
+	}
+	return domain.PrestigeStatus{Active: active, ExpiresAt: expiresAt}, nil
 }
