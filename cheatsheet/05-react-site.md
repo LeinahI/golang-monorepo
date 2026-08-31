@@ -604,7 +604,7 @@ export function ProductCard({ product }: Props) {
         </p>
       </CardContent>
       <CardFooter>
-        <Button className="w-full" onClick={() => addItem(product)}>
+        <Button className="w-full" onClick={() => addItem(product, 1)}>
           <ShoppingCart />
           Add to cart
         </Button>
@@ -618,8 +618,10 @@ export function ProductCard({ product }: Props) {
 
 Virtualized grid — only renders visible rows (good when `per_page` is large or you move to infinite scroll in Step 07).
 
+> **React Compiler note:** TanStack Virtual's `useVirtualizer` triggers an ESLint `react-hooks/incompatible-library` warning. The eslint-disable comment below is intentional.
+
 ```tsx
-import { useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useVirtualizer } from "@tanstack/react-virtual"
 
 import { Skeleton } from "@workspace/ui/components/skeleton"
@@ -634,13 +636,29 @@ type Props = {
   isLoading?: boolean
 }
 
-export function ProductGrid({ products, isLoading }: Props) {
-  const parentRef = useRef<HTMLDivElement>(null)
+function useColumnCount() {
+  const [columns, setColumns] = useState(1)
 
-  // 3 columns on md+, 1 on mobile — virtualize by row
-  const columns = typeof window !== "undefined" && window.innerWidth >= 768 ? 3 : 1
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 768px)")
+    const update = () => setColumns(media.matches ? 3 : 1)
+    update()
+    media.addEventListener("change", update)
+    return () => media.removeEventListener("change", update)
+  }, [])
+
+  return columns
+}
+
+export function ProductGrid({ products, isLoading }: Props) {
+  "use no memo"
+
+  const parentRef = useRef<HTMLDivElement>(null)
+  const columns = useColumnCount()
   const rowCount = Math.ceil(products.length / columns)
 
+  // TanStack Virtual opts out of React Compiler memoization by design.
+  // eslint-disable-next-line react-hooks/incompatible-library -- useVirtualizer returns unstable function refs
   const virtualizer = useVirtualizer({
     count: isLoading ? 3 : rowCount,
     getScrollElement: () => parentRef.current,
@@ -656,9 +674,7 @@ export function ProductGrid({ products, isLoading }: Props) {
 
   return (
     <div ref={parentRef} className="h-[70vh] overflow-auto">
-      <div
-        style={{ height: virtualizer.getTotalSize(), position: "relative" }}
-      >
+      <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
         {virtualizer.getVirtualItems().map((virtualRow) => {
           const startIndex = virtualRow.index * columns
           const rowProducts = products.slice(startIndex, startIndex + columns)
@@ -783,6 +799,8 @@ export function CatalogPage() {
 
 ## 8. Layout & router
 
+> **shadcn/ui + Base UI:** This template uses `@base-ui/react`, not Radix. Buttons do **not** support `asChild`. Use `render={<Link to="..." />}` and `nativeButton={false}` to compose with React Router links.
+
 ### `site/apps/web/src/components/layout/app-shell.tsx`
 
 ```tsx
@@ -805,16 +823,18 @@ export function AppShell() {
             Ecommerce
           </Link>
           <nav className="flex items-center gap-2">
-            <Button variant="ghost" asChild>
-              <Link to="/">Shop</Link>
+            <Button variant="ghost" render={<Link to="/" />} nativeButton={false}>
+              Shop
             </Button>
             {/* Step 08: /cart, Step 06: /login, Step 07: /admin */}
-            <Button variant="outline" asChild>
-              <Link to="/cart" className="gap-2">
-                <ShoppingCart className="size-4" />
-                Cart
-                {cartCount > 0 && <Badge>{cartCount}</Badge>}
-              </Link>
+            <Button
+              variant="outline"
+              className="gap-2"
+              render={<Link to="/cart" />}
+              nativeButton={false}
+            >
+              <ShoppingCart className="size-4" />
+              {cartCount > 0 && <Badge>{cartCount}</Badge>}
             </Button>
           </nav>
         </div>
@@ -937,6 +957,9 @@ Use **`useQuery` mutations** (`useMutation`) for CRUD in Step 07 — invalidates
 | `Network Error` | Is `go run ./cmd/api` running? Check `VITE_API_URL` |
 | Empty categories | Run `make seed` in `ws/` |
 | `@workspace/ui/...` not found | Run shadcn add from `site/` with `-c apps/web` |
+| `asChild` does not exist on Button | shadcn Base UI uses `render={<Link />}` + `nativeButton={false}`, not Radix `asChild` |
+| `addItem` expected 2 arguments | Pass quantity: `addItem(product, 1)` or type as `quantity?: number` in cart store |
+| `useVirtualizer` ESLint warning | Add `"use no memo"` on the component + `eslint-disable-next-line react-hooks/incompatible-library` |
 | Virtual list layout jump | Tune `ROW_HEIGHT` to match card height |
 | Cart badge stuck at 0 | Use `useCartStore((s) => s.totalItems())` — call the function |
 

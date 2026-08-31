@@ -17,15 +17,18 @@ export function AppShell() {
             Ecommerce
           </Link>
           <nav className="flex items-center gap-2">
-            <Button variant="ghost" asChild>
-              <Link to="/">Shop</Link>
+            <Button variant="ghost" render={<Link to="/" />} nativeButton={false}>
+              Shop
             </Button>
             {/* Step 08: /cart, Step 06: /login, Step 07: /admin */}
-            <Button variant="outline" asChild>
-              <Link to="/cart" className="gap-2">
-                <ShoppingCart className="size-4" />
-                {cartCount > 0 && <Badge>{cartCount}</Badge>}
-              </Link>
+            <Button
+              variant="outline"
+              className="gap-2"
+              render={<Link to="/cart" />}
+              nativeButton={false}
+            >
+              <ShoppingCart className="size-4" />
+              {cartCount > 0 && <Badge>{cartCount}</Badge>}
             </Button>
           </nav>
         </div>

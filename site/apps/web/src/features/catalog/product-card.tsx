@@ -51,7 +51,7 @@ export function ProductCard({ product }: Props) {
         </p>
       </CardContent>
       <CardFooter>
-        <Button className="w-full" onClick={() => addItem(product)}>
+        <Button className="w-full" onClick={() => addItem(product, 1)}>
           <ShoppingCart />
           Add to cart
         </Button>

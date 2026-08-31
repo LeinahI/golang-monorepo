@@ -1,4 +1,4 @@
-import { useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useVirtualizer } from "@tanstack/react-virtual"
 
 import { Skeleton } from "@workspace/ui/components/skeleton"
@@ -13,14 +13,29 @@ type Props = {
   isLoading?: boolean
 }
 
-export function ProductGrid({ products, isLoading }: Props) {
-  const parentRef = useRef<HTMLDivElement>(null)
+function useColumnCount() {
+  const [columns, setColumns] = useState(1)
 
-  // 3 columns on md+, 1 on mobile — virtualize by row
-  const columns =
-    typeof window !== "undefined" && window.innerWidth >= 768 ? 3 : 1
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 768px)")
+    const update = () => setColumns(media.matches ? 3 : 1)
+    update()
+    media.addEventListener("change", update)
+    return () => media.removeEventListener("change", update)
+  }, [])
+
+  return columns
+}
+
+export function ProductGrid({ products, isLoading }: Props) {
+  "use no memo"
+
+  const parentRef = useRef<HTMLDivElement>(null)
+  const columns = useColumnCount()
   const rowCount = Math.ceil(products.length / columns)
 
+  // TanStack Virtual opts out of React Compiler memoization by design.
+  // eslint-disable-next-line react-hooks/incompatible-library -- useVirtualizer returns unstable function refs
   const virtualizer = useVirtualizer({
     count: isLoading ? 3 : rowCount,
     getScrollElement: () => parentRef.current,
