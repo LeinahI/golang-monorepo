@@ -12,7 +12,7 @@ import (
 	"github.com/pressly/goose/v3"
 )
 
-const migrationsDir = "database/migrations"
+const migrationsDir = "internal/database/migrations"
 
 func main() {
 	if len(os.Args) < 2 {

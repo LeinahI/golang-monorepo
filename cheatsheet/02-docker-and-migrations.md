@@ -29,22 +29,21 @@ ws/
 │   ├── migrate/main.go          # new: goose CLI in Go (up/down/status/create)
 │   ├── keygen/main.go           # new: generate APP_KEY (like artisan key:generate)
 │   └── seed/main.go             # thin runner (like php artisan db:seed)
-├── database/                    # Laravel-style: migrations + seeders together
-│   ├── migrations/
-│   │   └── 000001_init_schema.sql
-│   └── seeders/
-│       ├── sql/
-│       │   ├── product_categories.sql
-│       │   └── products.sql
-│       ├── seeder.go            # Seeder interface + RunAll (DatabaseSeeder)
-│       ├── user_seeder.go       # bcrypt + APP_KEY encrypt (can't be pure SQL)
-│       └── sql_seeder.go        # runs //go:embed SQL files
 ├── internal/
 │   ├── config/config.go         # updated: APP_KEY, APP_PREVIOUS_KEYS, BCRYPT_ROUNDS
 │   ├── crypto/
 │   │   └── encrypter.go         # new: AES-256-CBC + MAC (Laravel-style)
 │   ├── database/
-│   │   └── postgres.go          # new: sql.Open + ping helper
+│   │   ├── postgres.go          # new: sql.Open + ping helper
+│   │   ├── migrations/
+│   │   │   └── 000001_init_schema.sql
+│   │   └── seeders/
+│   │       ├── sql/
+│   │       │   ├── product_categories.sql
+│   │       │   └── products.sql
+│   │       ├── seeder.go        # Seeder interface + RunAll (DatabaseSeeder)
+│   │       ├── user_seeder.go   # bcrypt + APP_KEY encrypt (can't be pure SQL)
+│   │       └── sql_seeder.go    # runs //go:embed SQL files
 │   └── handler/
 │       ├── health_handler.go    # updated: pings DB
 │       └── routes.go            # updated: passes DB to health
@@ -71,7 +70,7 @@ ws/
 - [ ] 9. Run migrations (`make migrate-up`)
 - [ ] 10. Generate `APP_KEY` and add to `.env`
 - [ ] 11. Add `internal/crypto/encrypter.go` (with key rotation support)
-- [ ] 12. Add `database/seeders/` (SQL files + Go orchestrator) and thin `cmd/seed`
+- [ ] 12. Add `internal/database/seeders/` (SQL files + Go orchestrator) and thin `cmd/seed`
 - [ ] 13. Verify end-to-end
 
 ---
@@ -191,9 +190,9 @@ docker compose ps
 
 Goose uses **one file per migration** with annotation comments. Delete any old golang-migrate split files (`*.up.sql` / `*.down.sql`) if you created them.
 
-Create folder `ws/database/migrations/` and add:
+Create folder `ws/internal/database/migrations/` and add:
 
-### `ws/database/migrations/000001_init_schema.sql`
+### `ws/internal/database/migrations/000001_init_schema.sql`
 
 ```sql
 -- +goose Up
@@ -287,7 +286,7 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
-const migrationsDir = "database/migrations"
+const migrationsDir = "internal/database/migrations"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -1037,7 +1036,7 @@ make migrate-rollback step=3
 
 ```bash
 make migrate-create name=add_orders_table
-# goose stubs: database/migrations/20260301120000_add_orders_table.sql
+# goose stubs: internal/database/migrations/20260301120000_add_orders_table.sql
 # edit the file, then:
 make migrate-up
 ```
@@ -1050,18 +1049,19 @@ Go community preference matches your Laravel-to-SQL instinct: **write SQL**, kee
 
 | Laravel | This project |
 |---------|--------------|
-| `database/migrations/` | `database/migrations/` (goose) |
-| `database/seeders/AdminSeeder.php` | `database/seeders/user_seeder.go` + `database/seeders/sql/*.sql` |
+| `database/migrations/` | `internal/database/migrations/` (goose) |
+| `database/seeders/AdminSeeder.php` | `internal/database/seeders/user_seeder.go` + `internal/database/seeders/sql/*.sql` |
 | `DatabaseSeeder` calls `$this->call([...])` | `seeder.RunAll(...)` ordered list |
 | `php artisan db:seed` | `go run ./cmd/seed` / `make seed` |
 | Eloquent `Model::create([...])` | **plain SQL** via `db.Exec` or `//go:embed` `.sql` files |
 
-**Why not put all SQL in `cmd/seed/main.go`?** That file should stay thin (like Artisan). Seed *data* lives under `database/seeders/`.
+**Why not put all SQL in `cmd/seed/main.go`?** That file should stay thin (like Artisan). Seed *data* lives under `internal/database/seeders/`.
 
 **Why not 100% pure SQL for users?** Passwords need **bcrypt** and tokens need **`APP_KEY` encryption** — those are Go crypto steps. Categories/products stay pure SQL.
 
 ```
-ws/database/
+ws/internal/database/
+├── postgres.go                  # connection pool helper
 ├── migrations/                  # goose SQL migrations
 │   └── 000001_init_schema.sql
 └── seeders/                     # like Laravel database/seeders
@@ -1073,9 +1073,9 @@ ws/database/
     └── sql_seeder.go            # executes embedded .sql files
 ```
 
-> **Note:** `internal/database/` is the **Postgres connection helper**. `database/` at the project root is your **schema + seed data** (Laravel naming). They are different packages — don’t mix them.
+> **Note:** Everything database-related lives under `internal/database/` — connection helper, goose migrations, and seeders. The `seeders` package is separate from `database` (the Go package name) but colocated in the same folder tree.
 
-### `ws/database/seeders/sql/product_categories.sql`
+### `ws/internal/database/seeders/sql/product_categories.sql`
 
 ```sql
 INSERT INTO product_categories (name, slug)
@@ -1085,7 +1085,7 @@ VALUES
 ON CONFLICT (slug) DO NOTHING;
 ```
 
-### `ws/database/seeders/sql/products.sql`
+### `ws/internal/database/seeders/sql/products.sql`
 
 ```sql
 INSERT INTO products (category_id, name, slug, description, price)
@@ -1100,7 +1100,7 @@ JOIN product_categories c ON c.slug = p.category_slug
 ON CONFLICT (slug) DO NOTHING;
 ```
 
-### `ws/database/seeders/seeder.go`
+### `ws/internal/database/seeders/seeder.go`
 
 Like Laravel's `DatabaseSeeder` — defines the contract and run order:
 
@@ -1144,7 +1144,7 @@ func RunAll(ctx context.Context, deps Deps) error {
 }
 ```
 
-### `ws/database/seeders/sql_seeder.go`
+### `ws/internal/database/seeders/sql_seeder.go`
 
 Runs pure SQL files via Go's stdlib [`embed`](https://pkg.go.dev/embed) — SQL stays SQL; Go only executes it:
 
@@ -1181,7 +1181,7 @@ func (s *SQLSeeder) Run(ctx context.Context) error {
 }
 ```
 
-### `ws/database/seeders/user_seeder.go`
+### `ws/internal/database/seeders/user_seeder.go`
 
 Like your `AdminSeeder` — Go prepares hashed/encrypted values, then **parameterized SQL** (still not an ORM):
 
@@ -1260,7 +1260,7 @@ import (
 	"log"
 	"time"
 
-	"golang-monorepo/database/seeders"
+	"golang-monorepo/internal/database/seeders"
 	"golang-monorepo/internal/config"
 	"golang-monorepo/internal/crypto"
 	"golang-monorepo/internal/database"
@@ -1298,8 +1298,8 @@ func main() {
 }
 ```
 
-> **Import:** `golang-monorepo/database/seeders` → package name `seeder` → `seeder.RunAll`.  
-> **Run goose from `ws/`** so the relative path `database/migrations` resolves correctly.
+> **Import:** `golang-monorepo/internal/database/seeders` → package name `seeder` → `seeder.RunAll`.  
+> **Run goose from `ws/`** so the relative path `internal/database/migrations` resolves correctly.
 
 Run the seeder (ensure `.env` has `APP_KEY`):
 
@@ -1327,7 +1327,7 @@ Demo login (for a later auth step): `test@example.com` / `password`
 
 ### Adding a new seeder later
 
-1. Prefer a new file under `database/seeders/sql/` for static data
+1. Prefer a new file under `internal/database/seeders/sql/` for static data
 2. `//go:embed` it in `sql_seeder.go` (or a dedicated file)
 3. Append to the slice in `RunAll` — same idea as `$this->call([ProductSeeder::class])`
 
@@ -1408,8 +1408,8 @@ func Load() (*Config, error) {
 |------|--------|
 | `deployments/docker-compose.yml` | Create — section 2 |
 | `deployments/Dockerfile` | Create — section 2 |
-| `database/migrations/000001_init_schema.sql` | Create — section 3 (replace old root `migrations/` if any) |
-| `cmd/migrate/main.go` | Create — section 4 (`migrationsDir = "database/migrations"`) |
+| `internal/database/migrations/000001_init_schema.sql` | Create — section 3 (replace old root `migrations/` if any) |
+| `cmd/migrate/main.go` | Create — section 4 (`migrationsDir = "internal/database/migrations"`) |
 | `internal/database/postgres.go` | Create — section 5 |
 | `internal/handler/health_handler.go` | Replace — section 6 |
 | `internal/handler/routes.go` | Replace — section 6 |
@@ -1417,10 +1417,10 @@ func Load() (*Config, error) {
 | `internal/config/config.go` | Replace — section 8 |
 | `internal/crypto/encrypter.go` | Create — section 8 |
 | `cmd/keygen/main.go` | Create — section 8 |
-| `database/seeders/sql/*.sql` | Create — section 11 |
-| `database/seeders/seeder.go` | Create — section 11 |
-| `database/seeders/sql_seeder.go` | Create — section 11 |
-| `database/seeders/user_seeder.go` | Create — section 11 |
+| `internal/database/seeders/sql/*.sql` | Create — section 11 |
+| `internal/database/seeders/seeder.go` | Create — section 11 |
+| `internal/database/seeders/sql_seeder.go` | Create — section 11 |
+| `internal/database/seeders/user_seeder.go` | Create — section 11 |
 | `cmd/seed/main.go` | Replace (thin runner) — section 11 |
 | `Makefile` | Replace — section 9 |
 | `.env.example` | Update — section 7 |

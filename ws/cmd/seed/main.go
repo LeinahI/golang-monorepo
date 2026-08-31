@@ -5,7 +5,7 @@ import (
 	"log"
 	"time"
 
-	seeder "golang-monorepo/database/seeders"
+	seeder "golang-monorepo/internal/database/seeders"
 	"golang-monorepo/internal/config"
 	"golang-monorepo/internal/crypto"
 	"golang-monorepo/internal/database"
