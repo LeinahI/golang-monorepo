@@ -68,3 +68,34 @@ func (s *DashboardService) Stats(ctx context.Context) (domain.DashboardStats, er
 		ActivePrestige: activePrestige,
 	}, nil
 }
+
+func (s *DashboardService) Charts(ctx context.Context) (domain.DashboardCharts, error) {
+	sales, err := s.orders.SalesByDay(ctx, 7)
+	if err != nil {
+		return domain.DashboardCharts{}, err
+	}
+	byStatus, err := s.orders.CountGroupedByStatus(ctx)
+	if err != nil {
+		return domain.DashboardCharts{}, err
+	}
+	recent, err := s.orders.ListSummaries(ctx, "", 10)
+	if err != nil {
+		return domain.DashboardCharts{}, err
+	}
+	return domain.DashboardCharts{
+		SalesByDay:     sales,
+		OrdersByStatus: byStatus,
+		RecentOrders:   recent,
+	}, nil
+}
+
+func (s *DashboardService) ListPrestige(ctx context.Context) ([]domain.PrestigePassRow, error) {
+	rows, err := s.prestige.ListAll(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if rows == nil {
+		return []domain.PrestigePassRow{}, nil
+	}
+	return rows, nil
+}

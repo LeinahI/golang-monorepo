@@ -2,20 +2,26 @@ import { useState } from "react"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 
 import { Button } from "@workspace/ui/components/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card"
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@workspace/ui/components/card"
 import { Input } from "@workspace/ui/components/input"
 import { Label } from "@workspace/ui/components/label"
 import { login } from "@/api/auth"
 import { useAuthStore } from "@/stores/auth-store"
+import { useCartStore } from "@/stores/cart-store"
+import { syncCart } from "@/api/cart"
+import { notify } from "@/lib/notify"
 
 export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const setSession = useAuthStore((s) => s.setSession)
-  const hasAdminAccess = useAuthStore((s) => s.hasAdminAccess)
 
-  const from =
-    (location.state as { from?: string } | null)?.from ?? "/"
+  const from = (location.state as { from?: string } | null)?.from ?? "/"
 
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -29,9 +35,28 @@ export function LoginPage() {
     try {
       const data = await login({ email, password })
       setSession(data.user, data.token)
+      notify.loggedIn(data.user.name)
 
-      // Staff → admin dashboard; shoppers → return URL or shop
-      if (hasAdminAccess()) {
+      const staff = useAuthStore.getState().hasAdminAccess()
+
+      if (!staff) {
+        const localItems = useCartStore.getState().items
+        if (localItems.length > 0) {
+          try {
+            await syncCart(
+              localItems.map((i) => ({
+                product_id: i.product.id,
+                quantity: i.quantity,
+              })),
+            )
+            useCartStore.getState().clearCart()
+          } catch {
+            // Login still succeeds — local cart kept; server sync can retry on /cart
+          }
+        }
+      }
+
+      if (staff) {
         navigate("/admin/dashboard", { replace: true })
       } else {
         navigate(from, { replace: true })
@@ -70,7 +95,7 @@ export function LoginPage() {
               required
             />
           </div>
-          {error && <p className="text-destructive text-sm">{error}</p>}
+          {error && <p className="text-sm text-destructive">{error}</p>}
           <Button type="submit" className="w-full" disabled={loading}>
             {loading ? "Signing in…" : "Sign in"}
           </Button>

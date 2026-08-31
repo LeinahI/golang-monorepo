@@ -46,12 +46,22 @@ func NewRouter(cfg *config.Config, db *sql.DB) http.Handler {
 	authSvc = service.NewAuthService(userRepo, prestigeRepo, permRepo, jwtSvc, cfg)
 
 	orderRepo := repository.NewOrderRepository(db)
+	cartRepo := repository.NewCartRepository(db)
+	cartSvc := service.NewCartService(cartRepo, userRepo)
+	carts := NewCartHandler(cartSvc)
 
-	orderSvc := service.NewOrderService(orderRepo, productRepo, userRepo, prestigeRepo)
+	orderSvc := service.NewOrderService(orderRepo, productRepo, userRepo, prestigeRepo, cartRepo)
 	dashboardSvc := service.NewDashboardService(orderRepo, productRepo, userRepo, prestigeRepo)
 
 	orders := NewOrderHandler(orderSvc)
 	dashboard := NewDashboardHandler(dashboardSvc)
+
+	roleRepo := repository.NewRoleRepository(db)
+	roleAdminSvc := service.NewRoleAdminService(roleRepo)
+	roleAdmin := NewRoleAdminHandler(roleAdminSvc)
+
+	userAdminSvc := service.NewUserAdminService(userRepo, cfg)
+	userAdmin := NewUserAdminHandler(userAdminSvc)
 
 	// Auth
 	mux.HandleFunc("POST /api/v1/auth/register", authHandler.Register)
@@ -93,6 +103,39 @@ func NewRouter(cfg *config.Config, db *sql.DB) http.Handler {
 	mux.Handle("GET /api/v1/admin/dashboard",
 		Chain(http.HandlerFunc(dashboard.Stats), authenticate,
 			perm(domain.ResourceProducts, domain.ActionRead)))
+
+	// Admin roles
+	mux.Handle("GET /api/v1/admin/roles",
+		Chain(http.HandlerFunc(roleAdmin.List), authenticate, perm(domain.ResourceRoles, domain.ActionRead)))
+	mux.Handle("PUT /api/v1/admin/roles/{slug}/permissions",
+		Chain(http.HandlerFunc(roleAdmin.UpdatePermissions), authenticate, perm(domain.ResourceRoles, domain.ActionUpdate)))
+
+	/* User admins */
+	mux.Handle("GET /api/v1/admin/users",
+		Chain(http.HandlerFunc(userAdmin.List), authenticate, perm(domain.ResourceUsers, domain.ActionRead)))
+	mux.Handle("POST /api/v1/admin/users",
+		Chain(http.HandlerFunc(userAdmin.Create), authenticate, perm(domain.ResourceUsers, domain.ActionCreate)))
+	mux.Handle("PATCH /api/v1/admin/users/{id}",
+		Chain(http.HandlerFunc(userAdmin.Update), authenticate, perm(domain.ResourceUsers, domain.ActionUpdate)))
+	mux.Handle("DELETE /api/v1/admin/users/{id}",
+		Chain(http.HandlerFunc(userAdmin.Delete), authenticate, perm(domain.ResourceUsers, domain.ActionDelete)))
+
+	/* Prestige passes */
+	mux.Handle("GET /api/v1/admin/prestige",
+		Chain(http.HandlerFunc(dashboard.ListPrestige), authenticate,
+			perm(domain.ResourceUserPrestige, domain.ActionRead)))
+
+	/* Carts */
+	mux.Handle("GET /api/v1/cart", Chain(http.HandlerFunc(carts.List), authenticate))
+	mux.Handle("PUT /api/v1/cart", Chain(http.HandlerFunc(carts.Sync), authenticate))
+
+	mux.Handle("GET /api/v1/admin/orders",
+		Chain(http.HandlerFunc(orders.ListAdmin), authenticate, perm(domain.ResourcePayments, domain.ActionRead)))
+	mux.Handle("PATCH /api/v1/orders/{order_number}/cancel",
+		Chain(http.HandlerFunc(orders.Cancel), authenticate, perm(domain.ResourcePayments, domain.ActionUpdate)))
+
+	mux.Handle("GET /api/v1/admin/dashboard/charts",
+		Chain(http.HandlerFunc(dashboard.Charts), authenticate, perm(domain.ResourceProducts, domain.ActionRead)))
 	var h http.Handler = mux
 	h = middleware.Logging(h)
 	h = middleware.CORS(cfg, h)

@@ -1,6 +1,6 @@
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
-
+import { notify } from "@/lib/notify"
 import type { Product } from "@/types/api"
 
 type WishlistState = {
@@ -16,11 +16,12 @@ export const useWishlistStore = create<WishlistState>()(
       toggle: (product) =>
         set((state) => {
           const exists = state.items.some((p) => p.id === product.id)
-          return {
-            items: exists
-              ? state.items.filter((p) => p.id !== product.id)
-              : [...state.items, product],
+          if (exists) {
+            notify.removedFromWishlist(product.name)
+            return { items: state.items.filter((p) => p.id !== product.id) }
           }
+          notify.addedToWishlist(product.name)
+          return { items: [...state.items, product] }
         }),
       has: (productId) => get().items.some((p) => p.id === productId),
     }),

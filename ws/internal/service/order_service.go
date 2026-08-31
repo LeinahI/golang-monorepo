@@ -20,6 +20,7 @@ type OrderService struct {
 	products *repository.ProductRepository
 	users    *repository.UserRepository
 	prestige *repository.PrestigeRepository
+	carts    *repository.CartRepository
 }
 
 func NewOrderService(
@@ -27,12 +28,14 @@ func NewOrderService(
 	products *repository.ProductRepository,
 	users *repository.UserRepository,
 	prestige *repository.PrestigeRepository,
+	carts *repository.CartRepository,
 ) *OrderService {
 	return &OrderService{
 		orders:   orders,
 		products: products,
 		users:    users,
 		prestige: prestige,
+		carts:    carts,
 	}
 }
 
@@ -108,6 +111,8 @@ func (s *OrderService) Create(ctx context.Context, userUUID string, in domain.Cr
 		return domain.CreateOrderResponse{}, err
 	}
 
+	_ = s.carts.ClearForUser(ctx, userID)
+
 	return domain.CreateOrderResponse{
 		OrderNumber:     order.OrderNumber,
 		QRPayload:       order.QRPayload,
@@ -178,4 +183,20 @@ func roundMoney(value float64) float64 {
 
 func generateOrderNumber() string {
 	return fmt.Sprintf("ORD-%s-%s", time.Now().Format("20060102"), strings.ToUpper(uuid.NewString()[:8]))
+}
+
+func (s *OrderService) Cancel(ctx context.Context, orderNumber string) (domain.Order, error) {
+	order, orderID, _, err := s.orders.GetByOrderNumber(ctx, orderNumber)
+	if err != nil {
+		return domain.Order{}, err
+	}
+	if err := s.orders.MarkCancelled(ctx, orderID); err != nil {
+		return domain.Order{}, err
+	}
+	order.Status = domain.OrderStatusCancelled
+	return order, nil
+}
+
+func (s *OrderService) ListAdmin(ctx context.Context, status domain.OrderStatus) ([]domain.OrderSummary, error) {
+	return s.orders.ListSummaries(ctx, status, 100)
 }

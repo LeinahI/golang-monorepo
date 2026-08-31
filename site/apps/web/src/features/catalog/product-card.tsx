@@ -14,6 +14,8 @@ import type { Product } from "@/types/api"
 import { useAuthStore } from "@/stores/auth-store"
 import { useCartStore } from "@/stores/cart-store"
 import { useWishlistStore } from "@/stores/wishlist-store"
+import { useSyncCart } from "@/hooks/use-server-cart"
+import { notify } from "@/lib/notify"
 
 type Props = {
   product: Product
@@ -22,15 +24,30 @@ type Props = {
 export function ProductCard({ product }: Props) {
   const navigate = useNavigate()
   const user = useAuthStore((s) => s.user)
+  const isStaff = useAuthStore((s) => s.isStaff)
   const addItem = useCartStore((s) => s.addItem)
+  const syncCart = useSyncCart()
   const { toggle, has } = useWishlistStore()
   const saved = has(product.id)
 
   function handleAddToCart() {
     addItem(product, 1)
+    notify.addedToCart(product.name)
+    
     if (!user) {
       navigate("/login", { state: { from: "/" } })
+      return
     }
+
+    if (isStaff()) return
+
+    const items = useCartStore.getState().items
+    syncCart.mutate(
+      items.map((i) => ({
+        product_id: i.product.id,
+        quantity: i.quantity,
+      })),
+    )
   }
 
   return (

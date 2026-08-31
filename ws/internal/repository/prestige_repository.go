@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"golang-monorepo/internal/domain"
 	"time"
 )
 
@@ -49,4 +50,41 @@ func (r *PrestigeRepository) CountActive(ctx context.Context) (int, error) {
 		WHERE expires_at > NOW()
 	`).Scan(&count)
 	return count, err
+}
+
+func (r *PrestigeRepository) ListAll(ctx context.Context) ([]domain.PrestigePassRow, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT up.id, u.uuid, u.email, u.name, up.granted_at, up.expires_at, up.source_order_id,
+		       (up.expires_at > NOW()) AS active
+		FROM user_prestige up
+		JOIN users u ON u.id = up.user_id
+		ORDER BY up.expires_at DESC
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := []domain.PrestigePassRow{}
+	for rows.Next() {
+		var row domain.PrestigePassRow
+		var sourceOrderID sql.NullInt64
+		if err := rows.Scan(
+			&row.ID,
+			&row.UserID,
+			&row.UserEmail,
+			&row.UserName,
+			&row.GrantedAt,
+			&row.ExpiresAt,
+			&sourceOrderID,
+			&row.Active,
+		); err != nil {
+			return nil, err
+		}
+		if sourceOrderID.Valid {
+			row.SourceOrderID = &sourceOrderID.Int64
+		}
+		out = append(out, row)
+	}
+	return out, rows.Err()
 }

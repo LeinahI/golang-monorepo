@@ -14,12 +14,31 @@ import { CartPage } from "@/features/cart/cart-page"
 import { CheckoutPage } from "@/features/checkout/checkout-page"
 import { DashboardPage } from "./features/admin/dashboard-page"
 
+import { RequireCustomer } from "@/components/auth/require-customer"
+import { RequireStaff } from "@/components/auth/require-staff"
+import { PaymentsAdminPage } from "@/features/admin/payments-admin-page"
+import { PrestigeAdminPage } from "@/features/admin/prestige-admin-page"
+import { RolesAdminPage } from "@/features/admin/roles-admin-page"
+import { UsersAdminPage } from "@/features/admin/users-admin-page"
+
 export const router = createBrowserRouter([
   {
     path: "/",
     element: <AppShell />,
     children: [
-      { index: true, element: <CatalogPage /> },
+      {
+        element: <RequireCustomer />,
+        children: [
+          { index: true, element: <CatalogPage /> },
+          {
+            element: <RequireAuth />,
+            children: [
+              { path: "cart", element: <CartPage /> },
+              { path: "checkout", element: <CheckoutPage /> },
+            ],
+          },
+        ],
+      },
       { path: "login", element: <LoginPage /> },
       { path: "register", element: <RegisterPage /> },
     ],
@@ -29,25 +48,41 @@ export const router = createBrowserRouter([
     element: <RequireAuth />,
     children: [
       {
-        element: <AdminLayout />,
+        element: <RequireStaff />,
         children: [
-          { index: true, element: <AdminIndexRedirect /> },
           {
-            element: <RequirePermission resource="products" />,
+            element: <AdminLayout />,
             children: [
-              { path: "dashboard", element: <DashboardPage /> },
-              { path: "products", element: <ProductsAdminPage /> },
+              { index: true, element: <AdminIndexRedirect /> },
+              {
+                element: <RequirePermission resource="products" />,
+                children: [
+                  { path: "dashboard", element: <DashboardPage /> },
+                  { path: "products", element: <ProductsAdminPage /> },
+                ],
+              },
+              {
+                element: <RequirePermission resource="categories" />,
+                children: [{ path: "categories", element: <CategoriesAdminPage /> }],
+              },
+              {
+                element: <RequirePermission resource="payments" />,
+                children: [{ path: "payments", element: <PaymentsAdminPage /> }],
+              },
+              {
+                element: <RequirePermission resource="user_prestige" />,
+                children: [{ path: "prestige", element: <PrestigeAdminPage /> }],
+              },
+              {
+                element: <RequirePermission resource="roles" action="read" />,
+                children: [{ path: "roles", element: <RolesAdminPage /> }],
+              },
+              {
+                element: <RequirePermission resource="users" action="read" />,
+                children: [{ path: "users", element: <UsersAdminPage /> }],
+              },
             ],
           },
-          {
-            element: <RequirePermission resource="categories" />,
-            children: [
-              { path: "categories", element: <CategoriesAdminPage /> },
-            ],
-          },
-          { path: "cart", element: <CartPage /> },
-          { path: "checkout", element: <CheckoutPage /> },
-          // Step 09: prestige + payments pages behind RequirePermission
         ],
       },
     ],

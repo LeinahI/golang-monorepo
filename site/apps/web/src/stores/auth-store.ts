@@ -3,13 +3,24 @@ import { persist } from "zustand/middleware"
 
 import type { AdminResource, PermissionAction, PublicUser } from "@/types/api"
 
+/** Any admin-panel read permission means the user is staff, not a shop customer. */
+const STAFF_RESOURCES: AdminResource[] = [
+  "products",
+  "categories",
+  "user_prestige",
+  "payments",
+  "roles",
+  "users",
+]
+
 type AuthState = {
   user: PublicUser | null
   token: string | null
   setSession: (user: PublicUser, token: string) => void
   clearSession: () => void
   can: (resource: AdminResource, action: PermissionAction) => boolean
-  hasAdminAccess: () => boolean
+  hasAdminAccess: () => boolean,
+  isStaff: () => boolean
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -22,20 +33,15 @@ export const useAuthStore = create<AuthState>()(
       can: (resource, action) => {
         const user = get().user
         if (!user) return false
-        if (user.roles.includes("super_admin")) return true
         return user.permissions.some(
           (p) => p.resource === resource && p.action === action
         )
       },
       hasAdminAccess: () => {
         const { can } = get()
-        return (
-          can("products", "read") ||
-          can("categories", "read") ||
-          can("user_prestige", "read") ||
-          can("payments", "read")
-        )
+        return STAFF_RESOURCES.some((resource) => can(resource, "read"))
       },
+      isStaff: () => get().hasAdminAccess(),
     }),
     { name: "auth-storage" }
   )

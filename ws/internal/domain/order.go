@@ -31,6 +31,32 @@ type Order struct {
 	CreatedAt             time.Time   `json:"created_at"`
 }
 
+type OrderSummary struct {
+	OrderNumber    string      `json:"order_number"`
+	Status         OrderStatus `json:"status"`
+	Subtotal       string      `json:"subtotal"`
+	DiscountAmount string      `json:"discount_amount"`
+	Total          string      `json:"total"`
+	CustomerEmail  string      `json:"customer_email,omitempty"`
+	CreatedAt      time.Time   `json:"created_at"`
+}
+
+type DashboardCharts struct {
+	SalesByDay     []SalesDayPoint `json:"sales_by_day"`
+	OrdersByStatus []StatusCount   `json:"orders_by_status"`
+	RecentOrders   []OrderSummary  `json:"recent_orders"`
+}
+
+type SalesDayPoint struct {
+	Date  string `json:"date"`
+	Total string `json:"total"`
+}
+
+type StatusCount struct {
+	Status OrderStatus `json:"status"`
+	Count  int         `json:"count"`
+}
+
 // CreateOrderResponse is returned from POST /orders (frontend checkout).
 type CreateOrderResponse struct {
 	OrderNumber     string      `json:"order_number"`

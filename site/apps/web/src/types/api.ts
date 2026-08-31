@@ -101,10 +101,7 @@ export type RegisterInput = {
 }
 
 export type AdminResource =
-  | "categories"
-  | "products"
-  | "user_prestige"
-  | "payments"
+  "categories" | "products" | "user_prestige" | "payments" | "roles" | "users"
 
 export type PermissionAction = "create" | "read" | "update" | "delete"
 
@@ -144,11 +141,78 @@ export type DashboardStats = {
 export type Order = {
   id: string
   order_number: string
-  status: "pending" | "paid" | "cancelled"
+  status: OrderStatus
   subtotal: string
   discount_amount: string
   total: string
   qr_payload: string
   had_prestige_at_checkout: boolean
   created_at: string
+}
+
+export type OrderStatus = "pending" | "paid" | "cancelled"
+
+export type OrderSummary = {
+  order_number: string
+  status: OrderStatus
+  subtotal: string
+  discount_amount: string
+  total: string
+  customer_email?: string
+  created_at: string
+}
+
+export type SalesDayPoint = {
+  date: string
+  total: string
+}
+
+export type StatusCount = {
+  status: OrderStatus
+  count: number
+}
+
+export type DashboardCharts = {
+  sales_by_day: SalesDayPoint[]
+  orders_by_status: StatusCount[]
+  recent_orders: OrderSummary[]
+}
+
+export type PrestigePassRow = {
+  id: number
+  user_id: string
+  user_email: string
+  user_name: string
+  granted_at: string
+  expires_at: string
+  source_order_id?: number | null
+  active: boolean
+}
+
+export type RoleWithPermissions = {
+  slug: string
+  name: string
+  permissions: Permission[]
+}
+
+export type AdminUser = {
+  id: string
+  name: string
+  email: string
+  roles: string[]
+  created_at: string
+}
+
+export type CreateAdminUserInput = {
+  name: string
+  email: string
+  password: string
+  roles: string[]
+}
+
+export type UpdateAdminUserInput = {
+  name?: string
+  email?: string
+  password?: string
+  roles: string[]
 }

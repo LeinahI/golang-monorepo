@@ -62,3 +62,26 @@ func (h *OrderHandler) ConfirmPayment(w http.ResponseWriter, r *http.Request) {
 
 	response.OK(w, "Payment confirmed.", order)
 }
+
+func (h *OrderHandler) Cancel(w http.ResponseWriter, r *http.Request) {
+	orderNumber := r.PathValue("order_number")
+	order, err := h.svc.Cancel(r.Context(), orderNumber)
+	if err != nil {
+		response.FromError(w, err)
+		return
+	}
+	response.OK(w, "Order cancelled.", order)
+}
+
+func (h *OrderHandler) ListAdmin(w http.ResponseWriter, r *http.Request) {
+	status := domain.OrderStatus(r.URL.Query().Get("status"))
+	summaries, err := h.svc.ListAdmin(r.Context(), status)
+	if err != nil {
+		response.FromError(w, err)
+		return
+	}
+	if summaries == nil {
+		summaries = []domain.OrderSummary{}
+	}
+	response.OK(w, "Orders retrieved.", summaries)
+}

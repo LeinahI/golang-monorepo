@@ -10,6 +10,7 @@ const (
 	ResourceUsers        Resource = "users"
 	ResourcePayments     Resource = "payments"
 	ResourceUserPrestige Resource = "user_prestige"
+	ResourceRoles        Resource = "roles"
 )
 
 type Action string

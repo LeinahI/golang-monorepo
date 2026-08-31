@@ -160,3 +160,97 @@ func (r *OrderRepository) CountAll(ctx context.Context) (int, error) {
 	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM orders`).Scan(&count)
 	return count, err
 }
+
+func (r *OrderRepository) ListSummaries(ctx context.Context, status domain.OrderStatus, limit int) ([]domain.OrderSummary, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	query := `
+		SELECT o.order_number, o.status, o.subtotal::text, o.discount_amount::text, o.total::text,
+		       u.email, o.created_at
+		FROM orders o
+		JOIN users u ON u.id = o.user_id
+		WHERE ($1 = '' OR o.status = $1)
+		ORDER BY o.created_at DESC
+		LIMIT $2
+	`
+	rows, err := r.db.QueryContext(ctx, query, status, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := []domain.OrderSummary{}
+	for rows.Next() {
+		var s domain.OrderSummary
+		if err := rows.Scan(&s.OrderNumber, &s.Status, &s.Subtotal, &s.DiscountAmount, &s.Total, &s.CustomerEmail, &s.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+func (r *OrderRepository) MarkCancelled(ctx context.Context, orderID int64) error {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE orders SET status = 'cancelled', updated_at = NOW()
+		WHERE id = $1 AND status = 'pending'
+	`, orderID)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return fmt.Errorf("%w: order not pending", domain.ErrInvalid)
+	}
+	return nil
+}
+
+func (r *OrderRepository) SalesByDay(ctx context.Context, days int) ([]domain.SalesDayPoint, error) {
+	if days <= 0 {
+		days = 7
+	}
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT to_char(created_at::date, 'YYYY-MM-DD') AS d,
+		       COALESCE(SUM(total), 0)::text
+		FROM orders
+		WHERE status = 'paid'
+		  AND created_at >= NOW() - ($1 || ' days')::interval
+		GROUP BY d
+		ORDER BY d ASC
+	`, days)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := []domain.SalesDayPoint{}
+	for rows.Next() {
+		var p domain.SalesDayPoint
+		if err := rows.Scan(&p.Date, &p.Total); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+func (r *OrderRepository) CountGroupedByStatus(ctx context.Context) ([]domain.StatusCount, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT status, COUNT(*)::int FROM orders GROUP BY status ORDER BY status
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := []domain.StatusCount{}
+	for rows.Next() {
+		var s domain.StatusCount
+		if err := rows.Scan(&s.Status, &s.Count); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
