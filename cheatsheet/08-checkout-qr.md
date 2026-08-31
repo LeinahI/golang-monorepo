@@ -1915,13 +1915,4 @@ import { DashboardPage } from "@/features/admin/dashboard-page"
 
 ## Done? What's next
 
-Continue with **Step 09** — Counter payment UI (cashier kiosk):
-
-- **Scan QR** from customer's phone/screenshot (decode `qr_payload` → `order_number`)
-- **Manual entry** — type order number when QR scan fails
-- `PATCH /orders/{order_number}/pay` to mark `paid` after cash/card received at counter
-- Optional: cancel pending orders (`cancelled`)
-- Prestige pass admin table for `cashier_two` / super_admin
-- Pending vs paid order lists on dashboard
-
-Prestige grant on pay is already implemented in Step 08 — Step 09 wires the **counter-facing** cashier UI.
+Continue with **[09-counter-admin-ops.md](./09-counter-admin-ops.md)** — counter payment UI, server cart, dashboard charts (recharts), role/user admin, and staff-only routing.

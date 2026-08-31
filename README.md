@@ -19,6 +19,7 @@ Work through each file in order. Complete the checklist in one step before openi
 | 6 | [06-auth-rbac.md](./cheatsheet//06-auth-rbac.md) | JWT auth, roles, protected routes, login/register UI |
 | 7 | [07-admin-crud.md](./cheatsheet//07-admin-crud.md) | Permission RBAC, admin CRUD tables, TanStack mutations |
 | 8 | [08-checkout-qr.md](./cheatsheet//08-checkout-qr.md) | Cart checkout, order QR, prestige pass rules, admin dashboard stub |
+| 9 | [09-counter-admin-ops.md](./cheatsheet//09-counter-admin-ops.md) | Counter payments, server cart, dashboard charts, role/user admin |
 
 ## Conventions
 
