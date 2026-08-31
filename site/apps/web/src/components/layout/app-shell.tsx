@@ -4,10 +4,12 @@ import { ShoppingCart, Store } from "lucide-react"
 import { Button } from "@workspace/ui/components/button"
 import { Badge } from "@workspace/ui/components/badge"
 import { useCartStore } from "@/stores/cart-store"
+import { useAuthStore } from "@/stores/auth-store"
 
 export function AppShell() {
   const cartCount = useCartStore((s) => s.totalItems())
-
+  const user = useAuthStore((s) => s.user)
+  const clearSession = useAuthStore((s) => s.clearSession)
   return (
     <div className="min-h-svh bg-background">
       <header className="border-b">
@@ -17,19 +19,42 @@ export function AppShell() {
             Ecommerce
           </Link>
           <nav className="flex items-center gap-2">
-            <Button variant="ghost" render={<Link to="/" />} nativeButton={false}>
-              Shop
-            </Button>
-            {/* Step 08: /cart, Step 06: /login, Step 07: /admin */}
-            <Button
-              variant="outline"
-              className="gap-2"
-              render={<Link to="/cart" />}
-              nativeButton={false}
-            >
-              <ShoppingCart className="size-4" />
-              {cartCount > 0 && <Badge>{cartCount}</Badge>}
-            </Button>
+            {user ? (
+              <>
+                <Button
+                  variant="ghost"
+                  render={<Link to="/" />}
+                  nativeButton={false}
+                >
+                  Shop
+                </Button>
+                {/* Step 08: /cart, Step 06: /login, Step 07: /admin */}
+                <Button
+                  variant="outline"
+                  className="gap-2"
+                  render={<Link to="/cart" />}
+                  nativeButton={false}
+                >
+                  <ShoppingCart className="size-4" />
+                  {cartCount > 0 && <Badge>{cartCount}</Badge>}
+                </Button>
+                
+                <span className="text-sm text-muted-foreground">
+                  {user.name} ({user.role})
+                </span>
+                <Button variant="ghost" onClick={() => clearSession()}>
+                  Logout
+                </Button>
+              </>
+            ) : (
+              <Button
+                variant="ghost"
+                render={<Link to="/login" />}
+                nativeButton={false}
+              >
+                Login
+              </Button>
+            )}
           </nav>
         </div>
       </header>

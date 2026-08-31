@@ -1,6 +1,17 @@
 # Default credentials inserted by the user seeder (make seed).
-default_user:
-  name: Test User
-  email: test@example.com
-  password: G0l@ng2026
-  api_token: _bB3Hddr5oY9fn3iRb0XULS0cus3bbVk4
+demo_users:
+  - name: Super Admin
+    email: super@example.com
+    password: password
+    role: super_admin
+    api_token: dpDarCeolKaAaHJTL5FYW5BbE4SvfE3OmS16fa3oxx1m
+  - name: Cashier
+    email: cashier@example.com
+    password: password
+    role: cashier
+    api_token: Q7y5h0LVsQLj5MZeMjrdQvuP6gTRZsFqXkUuYlFzoiT
+  - name: Test User
+    email: test@example.com
+    password: G0l@ng2026
+    role: user
+    api_token: _bB3Hddr5oY9fn3iRb0XULS0cus3bbVk4

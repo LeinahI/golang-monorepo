@@ -1023,4 +1023,4 @@ Use **`useQuery` mutations** (`useMutation`) for CRUD in Step 07 — invalidates
 - Cashier: lookup order by QR/number, mark `paid`
 - Super Admin: manage cashiers, grant/revoke/extend prestige pass
 
-Continue with **Step 06** when Step 05 checklist passes. Backend auth must come before frontend RBAC.
+Continue with [06-auth-rbac.md](./06-auth-rbac.md).

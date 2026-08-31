@@ -46,3 +46,26 @@ export type ApiEnvelope<T> = {
   
   /** Placeholder for Step 06+ */
   export type UserRole = "super_admin" | "cashier" | "user"
+
+  export type PublicUser = {
+    id: string
+    name: string
+    email: string
+    role: UserRole
+  }
+  
+  export type AuthResponse = {
+    user: PublicUser
+    token: string
+  }
+  
+  export type LoginInput = {
+    email: string
+    password: string
+  }
+  
+  export type RegisterInput = {
+    name: string
+    email: string
+    password: string
+  }

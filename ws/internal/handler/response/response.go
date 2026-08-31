@@ -59,6 +59,10 @@ func FromError(w http.ResponseWriter, err error) {
 		})
 	case errors.Is(err, domain.ErrInvalid):
 		Fail(w, http.StatusBadRequest, err.Error(), nil)
+	case errors.Is(err, domain.ErrUnauthorized):
+		Fail(w, http.StatusUnauthorized, err.Error(), nil)
+	case errors.Is(err, domain.ErrForbidden):
+		Fail(w, http.StatusForbidden, err.Error(), nil)
 	default:
 		Fail(w, http.StatusInternalServerError, "Internal server error.", nil)
 	}

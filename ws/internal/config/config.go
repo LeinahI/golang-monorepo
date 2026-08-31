@@ -18,6 +18,8 @@ type Config struct {
 	HTTPPort           string
 	DatabaseURL        string
 	CORSAllowedOrigins []string
+	JWTSecret          string
+	JWTTTLHours        int
 }
 
 func Load() (*Config, error) {
@@ -26,6 +28,11 @@ func Load() (*Config, error) {
 	bcryptRounds, err := parseBcryptRounds(getEnv("BCRYPT_ROUNDS", "12"))
 	if err != nil {
 		return nil, err
+	}
+
+	jwtTTLHours, err := strconv.Atoi(getEnv("JWT_TTL_HOURS", "24"))
+	if err != nil {
+		return nil, fmt.Errorf("invalid JWT_TTL_HOURS %q: %w", getEnv("JWT_TTL_HOURS", "24"), err)
 	}
 
 	cfg := &Config{
@@ -37,6 +44,8 @@ func Load() (*Config, error) {
 		HTTPPort:           getEnv("HTTP_PORT", "8080"),
 		DatabaseURL:        getEnv("DATABASE_URL", ""),
 		CORSAllowedOrigins: parseCSV(getEnv("CORS_ALLOWED_ORIGINS", "http://localhost:5173")),
+		JWTSecret:          getEnv("JWT_SECRET", ""),
+		JWTTTLHours:        jwtTTLHours,
 	}
 
 	if _, err := strconv.Atoi(cfg.HTTPPort); err != nil {
@@ -45,6 +54,13 @@ func Load() (*Config, error) {
 
 	if cfg.AppKey == "" {
 		return nil, fmt.Errorf("APP_KEY is required (run: go run ./cmd/keygen)")
+	}
+
+	if cfg.JWTSecret == "" {
+		return nil, fmt.Errorf("JWT_SECRET is required")
+	}
+	if len(cfg.JWTSecret) < 32 {
+		return nil, fmt.Errorf("JWT_SECRET must be at least 32 characters")
 	}
 
 	return cfg, nil

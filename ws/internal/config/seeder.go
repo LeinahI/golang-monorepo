@@ -10,13 +10,14 @@ import (
 const DefaultSeederConfigPath = "configs/seeder.yaml"
 
 type SeederConfig struct {
-	DefaultUser SeederDefaultUser `yaml:"default_user"`
+	DemoUsers []SeederDemoUser `yaml:"demo_users"`
 }
 
-type SeederDefaultUser struct {
+type SeederDemoUser struct {
 	Name     string `yaml:"name"`
 	Email    string `yaml:"email"`
 	Password string `yaml:"password"`
+	Role     string `yaml:"role"`
 	APIToken string `yaml:"api_token"`
 }
 
@@ -35,17 +36,26 @@ func LoadSeederConfig(path string) (*SeederConfig, error) {
 		return nil, fmt.Errorf("parse seeder config %q: %w", path, err)
 	}
 
-	if cfg.DefaultUser.Name == "" {
-		return nil, fmt.Errorf("seeder config %q: default_user.name is required", path)
+	if len(cfg.DemoUsers) == 0 {
+		return nil, fmt.Errorf("seeder config %q: demo_users is required", path)
 	}
-	if cfg.DefaultUser.Email == "" {
-		return nil, fmt.Errorf("seeder config %q: default_user.email is required", path)
-	}
-	if cfg.DefaultUser.Password == "" {
-		return nil, fmt.Errorf("seeder config %q: default_user.password is required", path)
-	}
-	if cfg.DefaultUser.APIToken == "" {
-		return nil, fmt.Errorf("seeder config %q: default_user.api_token is required", path)
+
+	for i, user := range cfg.DemoUsers {
+		if user.Name == "" {
+			return nil, fmt.Errorf("seeder config %q: demo_users[%d].name is required", path, i)
+		}
+		if user.Email == "" {
+			return nil, fmt.Errorf("seeder config %q: demo_users[%d].email is required", path, i)
+		}
+		if user.Password == "" {
+			return nil, fmt.Errorf("seeder config %q: demo_users[%d].password is required", path, i)
+		}
+		if user.Role == "" {
+			return nil, fmt.Errorf("seeder config %q: demo_users[%d].role is required", path, i)
+		}
+		if user.APIToken == "" {
+			return nil, fmt.Errorf("seeder config %q: demo_users[%d].api_token is required", path, i)
+		}
 	}
 
 	return &cfg, nil
