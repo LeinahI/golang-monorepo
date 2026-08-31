@@ -23,8 +23,8 @@ func NewProductService(repo *repository.ProductRepository) *ProductService {
 	return &ProductService{repo: repo}
 }
 
-func (s *ProductService) List(ctx context.Context, filter domain.ListProductsFilter) ([]domain.Product, error) {
-	return s.repo.List(ctx, filter)
+func (s *ProductService) List(ctx context.Context, filter domain.ListProductsFilter) (domain.PaginatedProducts, error) {
+	return s.repo.ListPaginated(ctx, filter)
 }
 
 func (s *ProductService) GetByID(ctx context.Context, id string) (domain.Product, error) {

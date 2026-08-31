@@ -1,5 +1,6 @@
 # Environment variables
 .env
+bin/
 # Mac OS X files
 .DS_Store
 

@@ -33,4 +33,6 @@ type UpdateProductInput struct {
 type ListProductsFilter struct {
 	CategorySlug string
 	Query        string // matches name or slug (ILIKE)
+	Page         int
+	PerPage      int
 }

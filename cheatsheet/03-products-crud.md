@@ -945,4 +945,4 @@ When all checklist items pass, you are ready for **Step 04**:
 - Request logging middleware
 - CORS for the React `site/` app
 
-Continue with `04-categories-and-pagination.md` when Step 03 is complete.
+Continue with [04-categories-and-pagination.md](./04-categories-and-pagination.md).

@@ -18,45 +18,69 @@ func NewProductRepository(db *sql.DB) *ProductRepository {
 	return &ProductRepository{db: db}
 }
 
-func (r *ProductRepository) List(ctx context.Context, filter domain.ListProductsFilter) ([]domain.Product, error) {
-	query := `
-		SELECT p.uuid, c.uuid, c.slug, p.name, p.slug, p.description, p.price::text,
-		       p.created_at, p.updated_at
-		FROM products p
-		JOIN product_categories c ON c.id = p.category_id
-		WHERE 1=1
-	`
+func (r *ProductRepository) ListPaginated(ctx context.Context, filter domain.ListProductsFilter) (domain.PaginatedProducts, error) {
+	params := domain.NormalizePageParams(filter.Page, filter.PerPage)
+
+	where := "WHERE 1=1"
 	args := []any{}
 	argN := 1
 
 	if filter.CategorySlug != "" {
-		query += fmt.Sprintf(" AND c.slug = $%d", argN)
+		where += fmt.Sprintf(" AND c.slug = $%d", argN)
 		args = append(args, filter.CategorySlug)
 		argN++
 	}
 	if filter.Query != "" {
-		query += fmt.Sprintf(" AND (p.name ILIKE $%d OR p.slug ILIKE $%d)", argN, argN)
+		where += fmt.Sprintf(" AND (p.name ILIKE $%d OR p.slug ILIKE $%d)", argN, argN)
 		args = append(args, "%"+filter.Query+"%")
 		argN++
 	}
 
-	query += " ORDER BY p.name ASC"
+	var total int
+	countQuery := `
+		SELECT COUNT(*)
+		FROM products p
+		JOIN product_categories c ON c.id = p.category_id
+	` + where
+	if err := r.db.QueryRowContext(ctx, countQuery, args...).Scan(&total); err != nil {
+		return domain.PaginatedProducts{}, err
+	}
 
-	rows, err := r.db.QueryContext(ctx, query, args...)
+	offset := (params.Page - 1) * params.PerPage
+	listArgs := append(append([]any{}, args...), params.PerPage, offset)
+
+	query := fmt.Sprintf(`
+		SELECT p.uuid, c.uuid, c.slug, p.name, p.slug, p.description, p.price::text,
+		       p.created_at, p.updated_at
+		FROM products p
+		JOIN product_categories c ON c.id = p.category_id
+		%s
+		ORDER BY p.name ASC
+		LIMIT $%d OFFSET $%d
+	`, where, argN, argN+1)
+
+	rows, err := r.db.QueryContext(ctx, query, listArgs...)
 	if err != nil {
-		return nil, err
+		return domain.PaginatedProducts{}, err
 	}
 	defer rows.Close()
 
-	var products []domain.Product
+	items := []domain.Product{}
 	for rows.Next() {
 		p, err := scanProduct(rows)
 		if err != nil {
-			return nil, err
+			return domain.PaginatedProducts{}, err
 		}
-		products = append(products, p)
+		items = append(items, p)
 	}
-	return products, rows.Err()
+	if err := rows.Err(); err != nil {
+		return domain.PaginatedProducts{}, err
+	}
+
+	return domain.PaginatedProducts{
+		Items: items,
+		Meta:  domain.NewPageMeta(params, total),
+	}, nil
 }
 
 func (r *ProductRepository) GetByUUID(ctx context.Context, productUUID string) (domain.Product, error) {

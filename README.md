@@ -14,6 +14,7 @@ Work through each file in order. Complete the checklist in one step before openi
 | 1 | [01-initialize-ws.md](./cheatsheet//01-initialize-ws.md) | Module path, folder layout, config, health check |
 | 2 | [02-docker-and-migrations.md](./cheatsheet//02-docker-and-migrations.md) | Docker Postgres, **goose** migrations, indexes, seeder |
 | 3 | [03-products-crud.md](./cheatsheet//03-products-crud.md) | Domain/repository/service layers, Products CRUD API, JSON envelope |
+| 4 | [04-categories-and-pagination.md](./cheatsheet//04-categories-and-pagination.md) | Categories read API, pagination, logging middleware, CORS |
 
 ## Conventions
 

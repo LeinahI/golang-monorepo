@@ -10,13 +10,14 @@ import (
 )
 
 type Config struct {
-	AppEnv          string
-	AppKey          string
-	AppPreviousKeys []string
-	BcryptRounds    int
-	HTTPHost        string
-	HTTPPort        string
-	DatabaseURL     string
+	AppEnv             string
+	AppKey             string
+	AppPreviousKeys    []string
+	BcryptRounds       int
+	HTTPHost           string
+	HTTPPort           string
+	DatabaseURL        string
+	CORSAllowedOrigins []string
 }
 
 func Load() (*Config, error) {
@@ -28,13 +29,14 @@ func Load() (*Config, error) {
 	}
 
 	cfg := &Config{
-		AppEnv:          getEnv("APP_ENV", "development"),
-		AppKey:          getEnv("APP_KEY", ""),
-		AppPreviousKeys: parseCSV(getEnv("APP_PREVIOUS_KEYS", "")),
-		BcryptRounds:    bcryptRounds,
-		HTTPHost:        getEnv("HTTP_HOST", "0.0.0.0"),
-		HTTPPort:        getEnv("HTTP_PORT", "8080"),
-		DatabaseURL:     getEnv("DATABASE_URL", ""),
+		AppEnv:             getEnv("APP_ENV", "development"),
+		AppKey:             getEnv("APP_KEY", ""),
+		AppPreviousKeys:    parseCSV(getEnv("APP_PREVIOUS_KEYS", "")),
+		BcryptRounds:       bcryptRounds,
+		HTTPHost:           getEnv("HTTP_HOST", "0.0.0.0"),
+		HTTPPort:           getEnv("HTTP_PORT", "8080"),
+		DatabaseURL:        getEnv("DATABASE_URL", ""),
+		CORSAllowedOrigins: parseCSV(getEnv("CORS_ALLOWED_ORIGINS", "http://localhost:5173")),
 	}
 
 	if _, err := strconv.Atoi(cfg.HTTPPort); err != nil {
@@ -82,4 +84,13 @@ func parseBcryptRounds(value string) (int, error) {
 		return 0, fmt.Errorf("BCRYPT_ROUNDS must be between 4 and 31, got %d", rounds)
 	}
 	return rounds, nil
+}
+
+func (c *Config) IsAllowedOrigin(origin string) bool {
+	for _, allowed := range c.CORSAllowedOrigins {
+		if allowed == "*" || allowed == origin {
+			return true
+		}
+	}
+	return false
 }

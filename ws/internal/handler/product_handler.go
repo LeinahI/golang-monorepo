@@ -18,22 +18,26 @@ func NewProductHandler(svc *service.ProductService) *ProductHandler {
 }
 
 func (h *ProductHandler) List(w http.ResponseWriter, r *http.Request) {
+	params := parsePageParams(r)
+
 	filter := domain.ListProductsFilter{
 		CategorySlug: r.URL.Query().Get("category_slug"),
 		Query:        r.URL.Query().Get("q"),
+		Page:         params.Page,
+		PerPage:      params.PerPage,
 	}
 
-	products, err := h.svc.List(r.Context(), filter)
+	result, err := h.svc.List(r.Context(), filter)
 	if err != nil {
 		response.FromError(w, err)
 		return
 	}
 
-	if products == nil {
-		products = []domain.Product{}
+	if result.Items == nil {
+		result.Items = []domain.Product{}
 	}
 
-	response.OK(w, "Products retrieved.", products)
+	response.OK(w, "Products retrieved.", result)
 }
 
 func (h *ProductHandler) Get(w http.ResponseWriter, r *http.Request) {
